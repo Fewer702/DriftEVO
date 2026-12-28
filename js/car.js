@@ -4,9 +4,12 @@ const RAD = Math.PI / 180, clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const wrap = a => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
 const TUNE = {
   power: 15, driftPower: 18, drag: .0074, brake: 26, scrub: 12,
-  steerIn: 7, steerOut: 10,          // how fast the wheel follows the keys, per second
-  driftAngle: 45, holdAngle: 11,     // degrees asked for by full lock, and kept with no steering
-  handbrakeAngle: 20, swing: 3.3,    // extra angle on the handbrake, and how eagerly the tail follows
+  steerIn: 6.5, steerOut: 9,          // how fast the wheel follows the keys, per second
+  driftAngle: 50, holdAngle: 12,     // degrees asked for by full lock, and kept with no steering
+  handbrakeAngle: 30,                // extra angle on the handbrake: enough to go past sideways
+  spring: 21, damp: 5.2,             // how hard the tail swings to that angle, and how soon it calms down. Less damp is looser
+  letGo: 74, gone: 112,              // past the first angle the car stops catching itself; past the second it is all yours
+  spin: 17,                          // how hard the steering can turn the car once it is going backwards
 };
 class Car {
   constructor(track, spec) { this.t = track; this.spec = spec || { power: 1, grip: 1, angle: 1, turbo: 1, loose: 1 }; this.reset(track.start - 4); }
@@ -39,15 +42,20 @@ class Car {
     } else if (this.slide) {
       const side = Math.abs(beta) > 4 * RAD ? Math.sign(beta) : Math.sign(this.steer);
       const want = (this.steer * T.driftAngle * S.angle + side * T.holdAngle * inp.gas + (inp.hand ? this.steer * T.handbrakeAngle : 0)) * RAD;
-      const turn = sf.lat * Math.sin(clamp(beta, -1.35, 1.35)) / Math.max(v, 7);
-      const target = turn + T.swing * (want - beta);
-      this.yaw += (target - this.yaw) * Math.min(1, 9 * dt);
-      this.dir += turn * dt;
-      const a = inp.gas * T.driftPower * sf.drive * Math.cos(beta) - T.drag * v * v
-        - T.scrub * sf.scrub * (v / 22) * Math.abs(Math.sin(beta)) - (inp.hand ? 5 : 0) - inp.brake * 11;
+      // The tail swings like a weight on a spring, so it carries momentum from one side to the other. Past letGo the spring fades:
+      // the car can go right round, and it is up to the steering to pull it back (a reverse entry) or keep it turning (a 360).
+      const deg = Math.abs(beta) / RAD, e = clamp((deg - T.letGo) / (T.gone - T.letGo), 0, 1), free = e * e * (3 - 2 * e);
+      const turn = sf.lat * (inp.hand ? 1 - .6 * free : 1) * Math.sin(beta) / Math.max(v, 7); // locked wheels just slide, so a spin on the handbrake stays on line
+      this.yaw += ((1 - free) * T.spring * (want - beta) + free * this.steer * T.spin * (inp.hand ? 1.7 : .85) - T.damp * (1 - .8 * free) * (this.yaw - turn)) * dt;
+      this.yaw = clamp(this.yaw, -7.5, 7.5); this.dir += turn * dt;
+      const a = inp.gas * T.driftPower * sf.drive * Math.max(Math.cos(beta), -.15) - T.drag * v * v
+        - T.scrub * sf.scrub * (v / 22) * Math.abs(Math.sin(beta)) * (inp.hand ? 1 - .75 * free : 1) - (inp.hand ? 5 - 3 * free : 0) - inp.brake * 11;
       v = Math.max(0, v + a * dt);
       this.settle = Math.abs(beta) < 6 * RAD && !inp.hand ? this.settle + dt : 0;
-      if (this.settle > .3 || v < 5) { this.slide = false; this.settle = 0; }
+      if (this.settle > .3 || v < 5) {
+        this.slide = false; this.settle = 0;
+        if (Math.abs(beta) > Math.PI / 2) { this.dir = wrap(this.dir + Math.PI); v = -v; beta = wrap(this.h - this.dir); this.yaw = 0; } // stopped facing the wrong way: now rolling backwards
+      }
     } else {
       const sp = Math.abs(v), max = Math.min(sp * .19, sf.grip / Math.max(sp, 8));
       this.yaw += (this.steer * max * Math.sign(v || 1) - this.yaw) * Math.min(1, 12 * dt);
@@ -63,8 +71,8 @@ class Car {
     this.h += this.yaw * dt;
     this.x += Math.sin(this.dir) * v * dt; this.z += Math.cos(this.dir) * v * dt;
 
-    const p = DE.locate(t, this.x, this.z, this.idx);
-    this.hit = 0;
+    const p = DE.locate(t, this.x, this.z, this.idx, this.span);
+    this.hit = 0; this.wet = false;
     const rel = wrap(this.h - p.h), lim = t.WALL - .95 - 1.1 * Math.abs(Math.sin(rel));
     if (Math.abs(p.off) > lim) {
       const s = Math.sign(p.off), nx = Math.cos(p.h) * s, nz = -Math.sin(p.h) * s;
@@ -85,8 +93,9 @@ class Car {
       for (const b of t.boosts) if (p.f > b.i && p.f < b.i + 4 && this.boost <= 0) { this.boost = .55 * S.turbo; this.superB = b.super; this.boosted = true; }
       for (const c of t.cuts) if (p.f > c && p.f < c + 3) this.dead = 1.6;
       this.air = 0;
-      for (const j of t.jumps) if (p.f > j && p.f < j + 3) this.air = (p.f - j) / 3 * .95; // the ramp is 6 m long
-        else if (p.f >= j + 3 && p.f < j + 4.5 && v > 13) { this.fly = true; this.air = .95; this.vy = Math.min(6.4, v * .16); this.airT = 0; }
+      for (const j of t.jumps) if (p.f > j && p.f < j + 3) this.air = (p.f - j) / 3 * (t.gaps.some(g => g.j === j) ? 1.4 : .95); // the ramp is 6 m long
+        else if (p.f >= j + 3 && p.f < j + 4.5 && v > 13) { const big = t.gaps.some(g => g.j === j); this.fly = true; this.air = big ? 1.4 : .95; this.vy = big ? Math.min(8.4, v * .22) : Math.min(6.4, v * .16); this.airT = 0; }
+      const g = t.gaps.find(g => p.f > g.from && p.f < g.to); if (g && !this.fly) { this.reset(g.j - 20, 16); this.wet = true; } // too slow: into the water, and back for another go
     }
   }
 }

@@ -32,6 +32,6 @@ if (require.main === module) for (const s of DE.stages) {
 }
 // Every challenge must have been beaten by at least one driver in the free car.
 if (require.main === module) for (const s of DE.stages) {
-  const runs = [{}, { hold: true, pace: 1.05 }, { keys: true, lag: .1, pace: .85 }, { pace: 1.15 }, { dab: true }].map(o => { const r = run(s, o); r.sc.time = r.time; return r.sc; });
-  for (const c of DE.challenges(s)) { const n = runs.filter(r => DE.check(c, r, s, true).done).length; console.log(n ? 'ok        ' : 'IMPOSSIBLE', s.id, c.text, `(${n} of 5 drivers)`); }
+  const runs = [{}, { hold: true, pace: 1.05 }, { keys: true, lag: .1, pace: .85 }, { pace: 1.15 }, { dab: true }, { trick: 'spin' }, { trick: 'reverse' }, { trick: 'spin', pace: .8 }].map(o => { const r = run(s, o); r.sc.time = r.time; return r.sc; });
+  for (const c of DE.challenges(s)) { const n = runs.filter(r => DE.check(c, r, s, true).done).length; console.log(n ? 'ok        ' : 'IMPOSSIBLE', s.id, c.text, `(${n} of 8 drivers)`); }
 }

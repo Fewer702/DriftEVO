@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>DriftEVO</title>
-<meta name="claude:search" content="DriftEVO is a stage-based 3D drift racing game. Slide through twenty short roads and a new daily one, from a sunset coast to a neon Tokyo-style downtown. Beat score targets for badges, and complete stage challenges for coins to spend on cars and upgrades. Arcade driving game with keyboard, gamepad and touch controls, ghost cars and jumps.">
+<meta name="claude:search" content="DriftEVO is a stage-based 3D drift racing game. Pick from an illustrated world map and slide through twenty-four short roads and a new daily one, from a sunset coast to a neon Tokyo-style downtown. Beat score targets for badges, and race 99 AI cars around a city circuit, and complete challenges for coins to spend on cars and upgrades. Arcade driving game with keyboard, gamepad and touch controls, ghost cars and jumps.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,7 +18,7 @@
 <main id="dock" class="dock">
   <div class="bar">
     <nav id="worlds" class="tabs" aria-label="Worlds"></nav>
-    <div class="purse"><span class="coins"></span><button id="toKeys">Controls</button><button id="toGarage"><span id="carPic"></span>Garage</button></div>
+    <div class="purse"><span class="coins"></span><button id="toMap">Map</button><button id="toKeys">Controls</button><button id="toGarage"><span id="carPic"></span>Garage</button></div>
   </div>
   <div class="pick">
     <div class="left"><div id="stages"></div><div id="tasks" aria-label="Challenges"></div></div>
@@ -31,6 +31,12 @@
   </div>
   <p id="keys"><span class="kb" id="kLine"></span><span class="tc">Steer with your left thumb. Hold Drift going into a corner. The gas is automatic.</span> <span id="ver"></span></p>
 </main>
+
+<section id="atlas" aria-label="World map">
+  <div id="map3"><div id="mapIn"><div id="pins"></div></div></div>
+  <div id="mapTop"><h2>World map</h2><button id="mapClose">Back</button></div>
+  <div id="mapCard"></div>
+</section>
 
 <section id="garage" class="dock" aria-label="Garage">
   <div class="bar"><nav id="gTabs" class="tabs" aria-label="Garage sections"></nav><div class="purse"><span class="coins"></span><button id="toStages">Stages</button></div></div>
@@ -65,11 +71,16 @@
 <script src="js/score.js"></script>
 <script src="js/bot.js"></script>
 <script src="js/challenges.js"></script>
+<script src="js/race.js"></script>
+<script src="js/best.js"></script>
+<script src="js/rivals.js"></script>
 <script src="js/daily.js"></script>
 <script src="js/world.js"></script>
+<script src="js/field.js"></script>
 <script src="js/downtown.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/keys.js"></script>
+<script src="js/map.js"></script>
 <script src="js/garage.js"></script>
 <script src="js/update.js"></script>
 <script src="js/game.js"></script>
