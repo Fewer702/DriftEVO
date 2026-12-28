@@ -59,7 +59,7 @@ Aggressive is the default: steering pushes the tail round, slides float when you
 
 Four AI drivers share every stage as ghosts. Kaze follows the best run found by `tools/best-route.js`, which tries thousands of drives per stage. Turn them off under Controls.
 
-The race, Neon 100, is two laps of a city circuit with 100 cars that can bump each other. Drifting charges a boost that fires when you straighten up. A top 10 finish unlocks the money tyre tracks, which can't be bought.
+The race, Neon 100, is two laps of a city circuit with 100 cars that can bump each other. Drifting charges a boost that fires when you straighten up. A top 10 finish unlocks the money tyre tracks, which can't be bought. The front-runners have upgraded cars, so you will want upgrades too. Change how good the AI is with `SKILL` in `js/race.js`.
 
 ## Changing the keys
 

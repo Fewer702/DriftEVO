@@ -28,16 +28,17 @@ const A = ['Kaze', 'Mochi', 'Rook', 'Juno', 'Pixel', 'Tanuki', 'Vega', 'Biscuit'
 const NAMES = B.flatMap((b, i) => A.map((a, k) => (i ? A[(k * 7 + i * 3) % 20] : a) + b)); // 100 different made-up names
 const COLOURS = ['#ff4f5e', '#ffc21a', '#12a5b8', '#f4eee4', '#7b4dff', '#ff3d8b', '#3ddc84', '#ff8a1f', '#4fa3ff', '#2f2a55'];
 
-const PACE = DE.RACE_PACE || [.8, .78]; // engine and cornering of the slowest AI driver; raise both for a harder race
+const SKILL = DE.RACE_SKILL || [1.02, .02]; // how good the AI is: the spread from last to first, and how good the last one is. Raise the second for a harder race
 const SLIDE = DE.RACE_SLIDE || 1.65; // slides keep more speed in the race, so drifting a corner beats gripping it
 class Race {
   constructor(track, player) {
     this.t = track; this.player = player; this.time = 0; this.done = []; const R = Math.random, n = track.stage.field;
     this.cars = Array.from({ length: n }, (_, i) => {
       const slot = i, me = i === n - 1, def = DE.CARS[i % 7 === 6 ? 6 : (i * 3 + (R() * 2 | 0)) % 6], skill = 1 - i / n; // quicker drivers start nearer the front
-      const spec = { power: PACE[0] + skill * .16 + R() * .04, grip: .93 + skill * .12 + R() * .05, angle: 1, turbo: 1, loose: 1 }, car = me ? player : new DE.Car(track, spec), idx = track.start - 5 - (slot / 5 | 0) * 5, off = (slot % 5 - 2) * 4.1;
+      // Good drivers have better cars, brake later, cut closer to the inside and drift more corners for the boost.
+      const s = clamp(skill * SKILL[0] + SKILL[1] + (R() - .5) * .16, 0, 1.05), lv = Math.round(s * 4), spec = DE.specOf(def, { power: lv, grip: lv, angle: lv, turbo: lv }), car = me ? player : new DE.Car(track, spec), idx = track.start - 5 - (slot / 5 | 0) * 5, off = (slot % 5 - 2) * 4.1;
       car.race = SLIDE; car.reset(idx); car.x += Math.cos(car.h) * off; car.z -= Math.sin(car.h) * off; car.off = off; car.span = 5;
-      return { car, me, def, name: me ? 'You' : NAMES[i], colour: COLOURS[(i * 7 + 3) % 10], wait: R() * .5, lane: off, home: -9 + 18 * ((i * .618 + R() * .15) % 1), amp: 1 + R() * 3.5, wave: 40 + R() * 90, phase: R() * 6.3, flair: .1 + R() * .5, think: R() * .2, charge: 0, boosts: 0, slideNext: -1, bot: me ? null : new DE.Bot({ grip: true, pace: PACE[1] + skill * .24 + R() * .06, lane: off, line: -1.5 + R() * 4, early: .6 + R() * .4, look: .15 + R() * .15, laneGain: .2 }), late: 0 };
+      return { car, me, def, name: me ? 'You' : NAMES[i], colour: COLOURS[(i * 7 + 3) % 10], wait: R() * (.5 - s * .4), lane: off, home: -9 + 18 * ((i * .618 + R() * .15) % 1), amp: 1 + R() * 3.5, wave: 40 + R() * 90, phase: R() * 6.3, flair: .25 + s * .7, think: R() * .2, charge: 0, boosts: 0, slideNext: -1, bot: me ? null : new DE.Bot({ grip: true, pace: .95 + s * .75 + R() * .1, lane: off, line: 1 + s * 3.5 + R() * 1.5, early: .6 + R() * .25, look: .16 + R() * .12, laneGain: .16, limit: 11.2 }), late: 0 };
     });
     this.me = this.cars[n - 1]; this.order = this.cars.slice(); this.place = n; this.tick = 0;
   }
@@ -53,16 +54,18 @@ class Race {
       const mine = clamp(c.home + c.amp * Math.sin(k.f / c.wave + c.phase), -9.6, 9.6); let follow = 1e9, tight = false;
       // A few times a second, look at the cars around and pick the clearest strip of road near that line.
       if ((c.think -= d) < 0) {
-        c.think = .12 + Math.random() * .1; const near = []; for (const w of [-1, 1]) for (let j = i + w; j >= 0 && j < o.length; j += w) { const q = o[j].car, gap = (q.f - k.f) * STEP; if (gap > 34 || gap < -27) break; near.push([gap, q, o[j].me ? q.off : o[j].lane]); }
+        c.think = .12 + Math.random() * .1; const near = []; for (const w of [-1, 1]) for (let j = i + w; j >= 0 && j < o.length; j += w) { const q = o[j].car, gap = (q.f - k.f) * STEP; if (gap > 46 || gap < -30) break; near.push([gap, q, o[j].me ? q.off : o[j].lane]); }
         let best = 1e9, lane = c.lane; for (let y = -9.6; y <= 9.7; y += 1.2) {
           let cost = Math.abs(y - mine) * .16 + Math.abs(y - k.off) * .2 + Math.abs(y - c.lane) * .12;
-          for (const [gap, q, to] of near) { const lo = Math.min(y, k.off) - 2.7, hi = Math.max(y, k.off) + 2.7, aside = Math.abs(gap) < 7.5; if (aside ? (q.off > lo && q.off < hi && Math.abs(q.off - k.off) > .4) || Math.abs(to - y) < 2.5 : Math.abs(q.off - y) < (q.slide ? 3.8 : 2.9) || Math.abs(to - y) < 2.4) cost += aside ? 9 : gap > 0 ? clamp(3 + (k.v - q.v) * .5, .6, 7) * (1 - gap / 34) : gap > -13 ? 1.6 : 0; }
+          for (const [gap, q, to] of near) { const lo = Math.min(y, k.off) - 2.7, hi = Math.max(y, k.off) + 2.7, aside = Math.abs(gap) < 7.5; if (aside ? (q.off > lo && q.off < hi && Math.abs(q.off - k.off) > .4) || Math.abs(to - y) < 2.5 : Math.abs(q.off - y) < (q.slide ? 3.8 : 2.9) || Math.abs(to - y) < 2.4) cost += aside ? 9 : gap > 0 ? clamp(3 + (k.v - q.v) * .5, .6, 7) * (1 - gap / 48) : gap > -13 ? 1.6 : 0; }
           if (cost < best) { best = cost; lane = y; } }
-        c.lane = lane; c.crowd = near.some(([gap, q]) => gap > -26 && gap < 14 && Math.abs(q.off - k.off) < 6);
+        c.lane = lane; c.crowd = near.some(([gap, q]) => gap > -32 && gap < 16 && Math.abs(q.off - k.off) < 6);
       }
+      // Someone right alongside: give them room now rather than at the next look around.
+      for (const w of [-1, 1]) for (let j = i + w; j >= 0 && j < o.length; j += w) { const q = o[j].car; if (Math.abs(q.f - k.f) * STEP > 5.5) break; const gap = k.off - q.off; if (Math.abs(gap) < 2.9 && Math.abs(gap) > .3) { const y = q.off + Math.sign(gap) * 3.3; c.lane = Math.abs(y) < 11.4 ? y : k.off; } }
       c.bot.lane = c.lane;
       // Leave room for whoever is ahead in the same strip.
-      for (let j = i - 1; j >= 0; j--) { const q = o[j].car, gap = (q.f - k.f) * STEP; if (gap > 34) break; const w = q.slide ? 3.6 : 2.5; if (Math.abs(q.off - k.off) < w || (gap < 9 && Math.abs(q.off - c.lane) < 2.1)) { const room = gap - (q.slide ? 9 : 6.4) - Math.max(0, k.v - q.v) * .75; if (room < 1.5) follow = Math.min(follow, q.v + room * 1.4); } }
+      for (let j = i - 1; j >= 0; j--) { const q = o[j].car, gap = (q.f - k.f) * STEP; if (gap > 48) break; const w = q.slide ? 3.6 : 2.5; if (Math.abs(q.off - k.off) < w || (gap < 9 && Math.abs(q.off - c.lane) < 2.1)) { const room = gap - (q.slide ? 11 : 6.8) - Math.max(0, k.v - q.v) * 1.05; if (room < 1.5) follow = Math.min(follow, q.v + room * 1.4); } }
       // Now and then a driver throws a corner into a drift for the boost, but only with space around.
       const s = Math.floor(k.f / 60); if (s !== c.slideNext) { c.slideNext = s; c.want = Math.random() < c.flair; } c.bot.grip = !(c.want && !c.crowd) && !k.slide;
       const inp = c.bot.drive(k); if (k.v > follow) { inp.gas = 0; if (k.v > follow + 1.2) inp.brake = Math.min(1, (k.v - follow) * .3); } k.step(d, inp); this.charge(c, d);

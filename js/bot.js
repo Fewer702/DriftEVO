@@ -5,7 +5,7 @@ const { clamp, wrap, RAD, TUNE } = DE;
 // Options: pace (corner speed), hold (link drifts down the straights), and for finer driving line, swing, swap, straight, look, early, lane.
 // parts holds a pace and a line for each stretch of the road, which is how the best-route driver is tuned.
 class Bot {
-  constructor(o = {}) { Object.assign(this, { line: 1.5, swing: 7, swap: 1, straight: 130, look: .22, early: .7, lane: 0, gain: .012, calm: 0, kp: 2.6, kd: .15, laneGain: .11, parts: null }, o); this.pace = o.pace || .9; this.hold = !!o.hold; this.dab = !!o.dab; this.deep = o.deep || 0; this.side = 1; this.lastSwap = 0; }
+  constructor(o = {}) { Object.assign(this, { line: 1.5, swing: 7, swap: 1, straight: 130, look: .22, early: .7, lane: 0, gain: .012, calm: 0, kp: 2.6, kd: .15, laneGain: .11, limit: 99, parts: null }, o); this.pace = o.pace || .9; this.hold = !!o.hold; this.dab = !!o.dab; this.deep = o.deep || 0; this.side = 1; this.lastSwap = 0; }
   drive(car) {
     const t = car.t, S = car.spec, grip = n => S.grip * (n === 'a' || n === 'p' ? 1 : S.loose), part = this.parts && this.parts[Math.max(0, Math.min(this.parts.length - 1, Math.floor((car.f - t.start) / (t.finish - t.start) * this.parts.length)))], pace = part ? part[0] : this.pace, line = part ? part[1] : this.line, sf = { lat: DE.SURF[car.surf].lat * grip(car.surf) * car.race, grip: DE.SURF[car.surf].grip * grip(car.surf) }, v = Math.max(car.v, 5), at = s => Math.min(t.n - 1, Math.round(car.f + v * s / t.STEP));
     let kMax = 0, soon = 0;
@@ -13,7 +13,7 @@ class Bot {
       const room = Math.sqrt(lat * .72 * pace / Math.max(k, .001)) + s * 9; if (!kMax || room < kMax) kMax = room; }
     for (let s = .1; s < this.early; s += .1) { const k = t.k[at(s)]; if (Math.abs(k) > Math.abs(soon)) soon = k; }
     const k = t.k[at(this.look)], relDir = wrap(car.dir - car.roadH);
-    let turn = k * v - relDir * 2.2 - (car.off - clamp(k * 90, -1, 1) * line - this.lane) * this.laneGain;
+    let turn = k * v - relDir * 2.2 - (car.off - clamp(clamp(k * 90, -1, 1) * line + this.lane, -this.limit, this.limit)) * this.laneGain;
     const inp = { steer: 0, gas: 1, brake: 0, hand: false, keep: this.grip };
     if (car.v > kMax) { inp.gas = .3; if (car.v > kMax + 3) inp.brake = .7; }
     const corner = Math.abs(soon) > 1 / 110;
