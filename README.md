@@ -20,7 +20,7 @@ Phones and tablets get on-screen buttons and automatic gas.
 
 ## Windows app
 
-`DriftEVO.exe` runs the game in its own window with no install. F11 switches to full screen. It is not code-signed, so Windows may show a SmartScreen warning the first time: choose More info, then Run anyway.
+Download `DriftEVO.exe` from the [latest release](https://github.com/Fewer702/DriftEVO/releases/latest). It runs the game in its own window with no install. F11 switches to full screen. It is not code-signed, so Windows may show a SmartScreen warning the first time: choose More info, then Run anyway.
 
 Each time it opens, the app looks at `version.json` on GitHub, on the `main` and `drift-game` branches. If there is a newer version it downloads the changed files, checks them against their checksums and starts the new version. With no connection it starts the version it already has.
 
