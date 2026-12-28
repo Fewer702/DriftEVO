@@ -329,8 +329,8 @@ class World {
     if (menu) {
       const a = this.time * .22 + 2.4; cam.position.set(car.x + Math.sin(a) * 9.5, car.y + 3.4, car.z + Math.cos(a) * 9.5); cam.lookAt(car.x, car.y + .9, car.z); fov = this.tall ? 66 : 46;
     } else {
-      const want = car.v > 3 ? car.dir + Math.sin(car.beta) * .55 : car.h; if (this.camDir === null) this.camDir = want;
-      this.camDir += DE.wrap(want - this.camDir) * Math.min(1, 6.5 * dt); this.shake = Math.max(0, this.shake - dt * 3);
+      const want = car.v > 3 ? car.dir + Math.sin(car.beta) * (car.style === 'aggressive' ? .3 : .55) : car.h; if (this.camDir === null) this.camDir = want;
+      this.camDir += DE.wrap(want - this.camDir) * Math.min(1, (car.style === 'aggressive' ? 5 : 6.5) * dt); this.shake = Math.max(0, this.shake - dt * 3);
       const back = 7.2 + car.v * .035, s = Math.sin(this.camDir), c = Math.cos(this.camDir), j = this.reduced ? 0 : this.shake * .35;
       this.lift = (this.lift || 0) + (car.air * .6 - (this.lift || 0)) * Math.min(1, 7 * dt);
       cam.position.set(car.x - s * back + (Math.random() - .5) * j, car.y + this.lift + 3.1 + (Math.random() - .5) * j - car.grade * back * .7, car.z - c * back);

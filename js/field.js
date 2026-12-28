@@ -18,10 +18,17 @@ Object.assign(DE.World.prototype, {
   },
   poseRivals(clock, dt, me) {
     if (!this.rivals) return;
+    const on = [];
     for (const q of this.rivals) {
-      const { r, m, s } = q, time = Math.max(0, clock - (r.wait || 0)), f = time * 10, i = (f | 0) * 4, g = r.tape, on = i + 7 < g.length; m.group.visible = s.visible = on; if (!on) continue;
-      const u = f % 1, l = k => g[i + k] + (g[i + k + 4] - g[i + k]) * u, h = g[i + 2] / 100 + DE.wrap((g[i + 6] - g[i + 2]) / 100) * u, side = (r.off || 0) * clamp(1 - time / 5, 0, 1), x = l(0) / 10 + Math.cos(h) * side, z = l(1) / 10 - Math.sin(h) * side;
-      const p = DE.locate(this.t, x, z, q.idx, clock < .2 ? 60 : 14); q.idx = p.i; const y = p.y + l(3) / 10, dx = (g[i + 4] - g[i]) / 10, dz = (g[i + 5] - g[i + 1]) / 10, v = Math.hypot(dx, dz) * 10, slip = v > 4 ? DE.wrap(h - Math.atan2(dx, dz)) : 0;
+      const { r, m, s } = q, time = Math.max(0, clock - (r.wait || 0)), f = time * 10, i = (f | 0) * 4, g = r.tape; q.on = i + 7 < g.length; m.group.visible = s.visible = q.on; if (!q.on) continue;
+      const u = f % 1, l = k => g[i + k] + (g[i + k + 4] - g[i + k]) * u, h = g[i + 2] / 100 + DE.wrap((g[i + 6] - g[i + 2]) / 100) * u, x = l(0) / 10, z = l(1) / 10, dx = (g[i + 4] - g[i]) / 10, dz = (g[i + 5] - g[i + 1]) / 10;
+      const p = DE.locate(this.t, x, z, q.idx, clock < .2 ? 60 : 14); q.idx = p.i; Object.assign(q, { h, x, z, p, dx, dz, air: l(3) / 10, grid: (r.off || 0) * clamp(1 - time / 5, 0, 1) }); q.want = p.off + q.grid; on.push(q);
+    }
+    // Where two of them would share the same bit of road, the later one in the list moves over. The best-route driver never has to.
+    const lim = this.t.WALL - 1.3; on.forEach((q, n) => { let y = q.want; for (let pass = 0; pass < 3; pass++) for (const o of on.slice(0, n)) { const gap = Math.abs(o.p.f - q.p.f) * 2; if (gap < 9 && Math.abs(o.at - y) < 2.7) { const side = y >= o.at ? 1 : -1, to = o.at + side * 2.7; y = Math.abs(to) > lim ? o.at - side * 2.7 : to; } }
+      const k = clamp(y, -lim, lim) - q.want; q.shift = q.shift === undefined || !dt ? k : q.shift + (k - q.shift) * Math.min(1, 5 * dt); q.at = q.want + q.shift; });
+    for (const q of on) {
+      const { m, s, h, p, dx, dz } = q, side = q.grid + q.shift, x = q.x + Math.cos(p.h) * side, z = q.z - Math.sin(p.h) * side, y = p.y + q.air, v = Math.hypot(dx, dz) * 10, slip = v > 4 ? DE.wrap(h - Math.atan2(dx, dz)) : 0;
       this.pose(m, x, y, z, h, p.g); m.wheels.forEach(({ w, spin }, k) => { spin.rotation.x += v * dt / m.def.r; if (k < 2) w.rotation.y = clamp(-slip * .85, -.7, .7); });
       const d = Math.hypot(x - me.x, z - me.z), eye = this.eye(x, z), a = clamp((d - 2.5) / 9, .22, 1) * clamp((eye - 3) / 5, 0, 1); m.group.visible = a > .02; for (const o of q.mats) o.opacity = a; s.position.set(x, y + 2.6, z); s.material.opacity = clamp((eye - 11) / 6, 0, 1) * clamp((150 - d) / 40, 0, 1); s.visible = s.material.opacity > .02; const k = clamp(d / 22, .8, 2.4); s.scale.set(4.6 * k, k, 1);
       if (Math.abs(slip) > .2 && d < 90 && y - p.y < .2 && Math.random() < dt * 26) this.puff(x - Math.sin(h) * 1.4 + (Math.random() - .5) * 1.4, y + .3, z - Math.cos(h) * 1.4, dx * 2, dz * 2, .8 + Math.abs(slip));

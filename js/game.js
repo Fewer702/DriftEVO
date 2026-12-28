@@ -7,7 +7,7 @@ const { PAINTS, SMOKES, MARKS, GLOWS, coinIcon } = DE;
 const badge = (tier, on) => `<svg class="badge${on ? '' : ' off'}" viewBox="0 0 26 28" role="img" aria-label="${TIERS[tier]}${on ? '' : ' not earned'}"><path d="M13 1 25 5v10c0 6-5 10-12 12C6 25 1 21 1 15V5z" fill="var(${TINT[tier]})" stroke="#2a1740" stroke-width="2" stroke-linejoin="round"/><path d="M6 19c1-7 5-10 14-10M10.500 21c1-5 4-7 9.500-7.500" fill="none" stroke="#2a1740" stroke-width="2.200" stroke-linecap="round"/></svg>`;
 
 // Progress lives in this browser. The game still runs when storage is blocked.
-let save = { best: {}, ghost: {}, paint: 0, mute: false, stage: 'c1', cars: { kestrel: {} }, car: 'kestrel', smoke: 0, glow: 0, marks: 0, wrap: 0, own: { wrap: [0], smoke: [0], glow: [0], marks: [0] }, streak: 0, lastDay: 0, day: 0, done: {}, keys: null, rivals: true };
+let save = { best: {}, ghost: {}, paint: 0, mute: false, stage: 'c1', cars: { kestrel: {} }, car: 'kestrel', smoke: 0, glow: 0, marks: 0, wrap: 0, own: { wrap: [0], smoke: [0], glow: [0], marks: [0] }, streak: 0, lastDay: 0, day: 0, done: {}, keys: null, rivals: true, style: 'aggressive' };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('driftevo') || '{}')); } catch {}
 const store = () => { try { localStorage.setItem('driftevo', JSON.stringify(save)); } catch {} };
 const earned = s => DE.badgeFor(s, save.best[s.id] || 0), badges = () => stages.reduce((n, s) => n + earned(s), 0), worldOf = s => WORLDS.find(w => w.id === s.world), open = s => s.daily || s.race || badges() >= worldOf(s).need;
@@ -118,7 +118,7 @@ const shop = DE.garage({ save, store, badges, purse, dress, fit: () => fit(), nu
 function garage() { race = null; world.clearField(); show('garage'); shop.open(); fit(); }
 // The controls screen opens over the menu or a paused run, and goes back to where it came from.
 let fromPause = false;
-function controls() { fromPause = mode === 'pause'; show('keys'); sheet('Controls', '', [['Done', leaveKeys], ['Reset to defaults', () => binds.reset()], [`AI drivers: ${save.rivals ? 'on' : 'off'}`, e => { save.rivals = !save.rivals; store(); e.currentTarget.textContent = `AI drivers: ${save.rivals ? 'on' : 'off'}`; }]]); binds.render($('sBody')); }
+function controls() { fromPause = mode === 'pause'; show('keys'); sheet('Controls', '', [['Done', leaveKeys], ['Reset to defaults', () => binds.reset()], [`AI drivers: ${save.rivals ? 'on' : 'off'}`, e => { save.rivals = !save.rivals; store(); e.currentTarget.textContent = `AI drivers: ${save.rivals ? 'on' : 'off'}`; }], [`Drift style: ${save.style}`, e => { save.style = save.style === 'aggressive' ? 'relaxed' : 'aggressive'; car.style = save.style; store(); e.currentTarget.textContent = `Drift style: ${save.style}`; }]]); binds.render($('sBody')); }
 function leaveKeys() { binds.wait = null; fromPause ? pause() : home(); }
 // The map is another way to choose a stage; picking one there changes the menu too.
 const atlas = DE.map({ pick: s => choose(s), drive: () => go(), close: () => home(), state: () => ({ stage, total: badges(), earned, open, best: s => save.best[s.id] ? `Your best is ${s.race ? DE.nth(101 - save.best[s.id]) : num(save.best[s.id])}` : 'Not driven yet',
@@ -138,14 +138,14 @@ function home() { dress(); view = tabOf(stage); race = null; world.clearField();
 function go() { if (!open(stage)) return; DE.Sound.start(); DE.Sound.mute(save.mute); document.activeElement?.blur?.(); begin(false); }
 function begin(quick) {
   if (!open(stage)) return;
-  dress(); car = new DE.Car(track, mySpec()); score = new DE.Score(track); bot = null; clock = 0; wait = quick ? .8 : 1.8; tape = []; splits = []; shown = 0; cp = null; result = null; finishBadge = 0;
+  dress(); car = new DE.Car(track, mySpec()); car.style = save.style; score = new DE.Score(track); bot = null; clock = 0; wait = quick ? .8 : 1.8; tape = []; splits = []; shown = 0; cp = null; result = null; finishBadge = 0;
   ghost = save.ghost[stage.id] || null; field = null;
   if (stage.race) { race = new DE.Race(track, car); world.showPack(race); }
   else { race = null; if (save.rivals) { field = DE.rivals(stage, track, quick); world.showRivals(field, track); } else world.clearField(); }
   world.cut(); world.clearMarks(); $('hStage').textContent = stage.name; $('toast').className = '';
   show('drive'); hud.t = null; hud(true);
   const first = !Object.keys(save.best).length; tipT = first ? 12 : 0;
-  $('tip').textContent = first ? (document.body.classList.contains('touch') ? 'Steer into the corner and hold Drift to break the tail loose. Steering harder swings it wider.' : `Steer into the corner and tap ${binds.label('hand')} to break the tail loose. Keep the gas on, and steer harder for more angle.`) : '';
+  $('tip').textContent = first ? (document.body.classList.contains('touch') ? 'Steer into the corner and hold Drift to break the tail loose. Steering harder swings it wider.' : `Steer into the corner and tap ${binds.label('hand')} to break the tail loose, or just hold the turn at speed. Let go and the slide floats; steer the other way to catch it.`) : '';
 }
 function respawn() { if (race) { car.reset(car.idx, 12); world.cut(); return; } if (!cp || wait > 0) { begin(true); return; } score.clear(); car.reset(cp.i, Math.min(cp.v, 18)); world.cut(); say('Back to checkpoint'); }
 function pause() { show('pause'); sheet('Paused', `<p>${stage.name}, ${race ? `${DE.nth(race.place)} of 100` : `${num(score.total)} points so far`}.</p>`, [['Resume', resume], ['Restart', () => begin(true)], ['Controls', controls], ['Stages', home]]); }

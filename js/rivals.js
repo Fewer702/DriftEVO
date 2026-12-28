@@ -2,9 +2,9 @@
 {
 const R = Math.random, RIVALS = [
   { name: 'Kaze', car: 'kestrel', paint: '#19d5e8', best: true, off: -3.4 },
-  { name: 'Mochi', car: 'pip', paint: '#ffc21a', off: 3.4, wait: .15, opts: () => ({ hold: true, pace: .95 + R() * .15 }) },
-  { name: 'Juno', car: 'bison', paint: '#7b4dff', off: -1.2, wait: .4, opts: () => ({ pace: .85 + R() * .2, line: .5 + R() * 2 }) },
-  { name: 'Rook', car: 'mule', paint: '#3ddc84', off: 1.8, wait: .6, opts: () => ({ pace: .7 + R() * .15, line: R() * 1.5 }) },
+  { name: 'Mochi', car: 'pip', paint: '#ffc21a', off: 3.4, wait: .35, opts: () => ({ hold: true, pace: .95 + R() * .15, lane: 1.5 + R() * 2, line: -1 + R() * 2, swing: 5 + R() * 5 }) },
+  { name: 'Juno', car: 'bison', paint: '#7b4dff', off: -1.2, wait: .7, opts: () => ({ pace: .85 + R() * .2, line: 2 + R() * 2.5, lane: -3 + R() * 2, early: .5 + R() * .4 }) },
+  { name: 'Rook', car: 'mule', paint: '#3ddc84', off: 1.8, wait: 1.1, opts: () => ({ pace: .7 + R() * .15, line: -2 + R() * 2, lane: -1 + R() * 4, look: .15 + R() * .2 }) },
 ];
 // Drive a stage and write down where the car was ten times a second: x, z, heading, height.
 function record(stage, t, opts, spec) {

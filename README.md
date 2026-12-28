@@ -51,6 +51,10 @@ Coins come from stage challenges. Each stage has three, worth 300, 600 and 1,200
 
 Coins buy cars, four upgrades per car, body wraps, tyre smoke, tyre tracks and underglow. Every badge and challenge can be done in the free starter car.
 
+## Drift style
+
+Aggressive is the default: steering pushes the tail round, slides float when you let go, and holding a hard turn at speed breaks traction without the handbrake. Relaxed keeps the older handling, which picks an angle for you. Switch under Controls. Tune both in `TUNE` in `js/car.js`.
+
 ## AI drivers
 
 Four AI drivers share every stage as ghosts. Kaze follows the best run found by `tools/best-route.js`, which tries thousands of drives per stage. Turn them off under Controls.
