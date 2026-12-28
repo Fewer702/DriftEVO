@@ -4,7 +4,8 @@ globalThis.DE = globalThis.DE || {};
 // Each stage is a string of road pieces:
 //   S80        80 m straight            L30x90   left corner, 30 m radius, 90 degrees (R = right)
 //   ^5 / v5    climb / descend at 5%
-//   z drift zone    ! boost pad    c checkpoint    a/d/i asphalt, dirt or ice from here on
+//   z drift zone    ! boost pad    !! super boost    j jump    e engine-off pad    c checkpoint
+//   a/d/i/g/p       asphalt, dirt, ice, grass or plastic from here on
 // badges = score needed for bronze, silver, gold, evo. Run `node tools/simulate.js` after changing a road.
 const WORLDS = [
   { id: 'coast', name: 'Coast', need: 0, stages: [
@@ -22,6 +23,11 @@ const WORLDS = [
     { id: 's2', name: 'Glass lake', road: 'S70i L80x110z R80x90zc S60a! R32x120z S40i L75x120zc S50 R70x60z S60' },
     { id: 's3', name: 'Switchback', road: 'S50av5 R24x172zv5 S80v5c L24x172zv5 S70v5 R24x172zv5c S60iv3 L70x120z S50a!c R36x90z L30x70z S60' },
     { id: 's4', name: 'Evolution', road: 'S60a^4 L30x120z^4 R34x100z^4 S40c! L55x80zd R50x110z S40c R70x60zi L70x130z S50ac R26x150zv5 S30v5 L30x100zv5 R40x90zc L28x60z S70' } ] },
+  { id: 'arena', name: 'Arena', need: 22, stages: [
+    { id: 'a1', name: 'Opening night', road: 'S110a!j R48x100z S60c L40x120z S100j R44x90zc L44x90z S70' },
+    { id: 'a2', name: 'Turf war', road: 'S80a L50x90z S50g R52x130zc S60 L46x100z S100pj R40x110zc L36x70z S60' },
+    { id: 'a3', name: 'Toy road', road: 'S70p R40x90z L40x90zc S130!!j R55x140z S40ac L30x160z S60pe R60x70zc S30 L45x80z S60' },
+    { id: 'a4', name: 'Grand final', road: 'S110a!j L45x110z S40c R30x150z S110p!!j L60x100zc S50g R48x110z S60ae L34x80zc R34x120z S100j L40x100zc R52x60z S70' } ] },
 ];
 // bronze, silver, gold, evo
 const BADGES = {
@@ -37,6 +43,10 @@ const BADGES = {
   s2: [12000, 22000, 32000, 39000],
   s3: [10000, 18250, 26500, 32250],
   s4: [14000, 25500, 37250, 45500],
+  a1: [7000, 12750, 18750, 23000],
+  a2: [9250, 16750, 24500, 30000],
+  a3: [11000, 20250, 29500, 36000],
+  a4: [13000, 24000, 34750, 42500],
 };
 
 const STEP = 2, HALF = 7.5, WALL = 9;
@@ -44,6 +54,8 @@ const SURF = {
   a: { name: 'Asphalt', lat: 24, grip: 23, drive: 1, scrub: 1 },
   d: { name: 'Dirt', lat: 18.5, grip: 15, drive: .92, scrub: .82 },
   i: { name: 'Ice', lat: 13, grip: 9, drive: .74, scrub: .62 },
+  g: { name: 'Grass', lat: 16.5, grip: 13, drive: .9, scrub: .78 },
+  p: { name: 'Plastic', lat: 21, grip: 18, drive: 1.22, scrub: 1.05 },
 };
 function smooth(a, w) {
   const out = new Float32Array(a.length);
@@ -55,21 +67,23 @@ function smooth(a, w) {
   return out;
 }
 function build(stage) {
-  const k = [], g = [], surf = [], zone = [], boosts = [], cps = [], zones = [];
+  const k = [], g = [], surf = [], zone = [], boosts = [], cps = [], zones = [], jumps = [], cuts = [];
   let sf = 'a';
   const add = (len, kk, gg, z) => {
     for (let i = 0, n = Math.round(len / STEP); i < n; i++) { k.push(kk); g.push(gg); surf.push(sf); zone.push(z); }
   };
   const tokens = stage.road.split(' ').map(t => t.match(/^([SLR])(\d+)(?:x(\d+))?(.*)$/));
-  const first = tokens[0][4].match(/[adi]/); if (first) sf = first[0];
+  const first = tokens[0][4].match(/[adigp]/); if (first) sf = first[0];
   add(30, 0, 0, -1);
   const start = k.length;
   let inZone = false;
   for (const [, type, a, deg, rest] of tokens) {
-    const s = rest.match(/[adi]/); if (s) sf = s[0];
+    const s = rest.match(/[adigp]/); if (s) sf = s[0];
     const gr = rest.match(/([v^])(\d+)/), grade = gr ? (gr[1] === 'v' ? -1 : 1) * gr[2] / 100 : 0;
     if (rest.includes('c')) cps.push(k.length);
-    if (rest.includes('!')) boosts.push(k.length + 3);
+    if (rest.includes('!')) boosts.push({ i: k.length + 3, super: rest.includes('!!') });
+    if (rest.includes('j')) jumps.push(k.length + (rest.includes('!') ? 14 : 8));
+    if (rest.includes('e')) cuts.push(k.length + 4);
     const z = rest.includes('z');
     if (z && !inZone) zones.push({ from: k.length, to: 0 });
     inZone = z;
@@ -86,7 +100,11 @@ function build(stage) {
     const m = (h[i] + h[i - 1]) / 2;
     x[i] = x[i - 1] + Math.sin(m) * STEP; z[i] = z[i - 1] + Math.cos(m) * STEP; y[i] = y[i - 1] + G[i - 1] * STEP;
   }
-  return { stage, n, x, y, z, h, k: K, g: G, surf, zone, zones, boosts, cps, start, finish, STEP, HALF, WALL, length: (finish - start) * STEP };
+  // Coins trace a good drift line through each zone: wide in, tight in the middle, wide out.
+  const coins = [];
+  zones.forEach(q => { for (let i = q.from + 3; i < q.to - 2; i += 5) { const off = Math.sign(k[i] || 1) * (-3 + 6.4 * Math.sin(Math.PI * (i - q.from) / (q.to - q.from)));
+    coins.push({ i, off, x: x[i] + Math.cos(h[i]) * off, y: y[i], z: z[i] - Math.sin(h[i]) * off }); } });
+  return { coins, jumps, cuts, stage, n, x, y, z, h, k: K, g: G, surf, zone, zones, boosts, cps, start, finish, STEP, HALF, WALL, length: (finish - start) * STEP };
 }
 // Nearest point on the road, searched around the last known index. off > 0 is left of centre.
 function locate(t, px, pz, hint, span = 14) {

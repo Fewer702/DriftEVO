@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>DriftEVO</title>
-<meta name="claude:search" content="DriftEVO is a stage-based 3D drift racing game. Slide a coupe through twelve short roads across a sunset coast, a canyon and a snowy summit, link drifts into chains, and beat score targets to earn bronze, silver, gold and evo badges. Arcade driving game with keyboard, gamepad and touch controls, ghost cars and instant restarts.">
+<meta name="claude:search" content="DriftEVO is a stage-based 3D drift racing game. Slide through sixteen short roads and a new daily one, link drifts into chains, beat score targets for badges, and spend coins in a garage on new cars, upgrades and paint. Arcade driving game with keyboard, gamepad and touch controls, ghost cars, jumps and daily quests.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,30 +15,35 @@
   <p>Hold the slide. Link the corners. Beat the badge.</p>
 </header>
 
-<main id="dock">
-  <div id="bar">
-    <nav id="worlds" aria-label="Worlds"></nav>
-    <div id="paints" role="group" aria-label="Car paint"></div>
+<main id="dock" class="dock">
+  <div class="bar">
+    <nav id="worlds" class="tabs" aria-label="Worlds"></nav>
+    <div class="purse"><span class="coins"></span><button id="toGarage"><span id="carPic"></span>Garage</button></div>
   </div>
-  <div id="pick">
+  <div class="pick">
     <div id="stages"></div>
-    <section id="detail" aria-live="polite">
+    <section id="detail" class="detail" aria-live="polite">
       <h2 id="dName"></h2>
       <p id="dBest"></p>
       <ol id="dBadges"></ol>
       <button id="drive" class="go">Drive</button>
     </section>
   </div>
-  <p id="keys"><span class="kb"><b>WASD</b> or arrows to drive, <b>Space</b> handbrake, <b>R</b> restart, <b>C</b> back to checkpoint, <b>M</b> mute. A gamepad works too.</span><span class="tc">Steer with your left thumb. Hold Drift going into a corner. The gas is automatic.</span></p>
+  <p id="keys"><span class="kb"><b>WASD</b> or arrows to drive, <b>Space</b> handbrake, <b>R</b> restart, <b>C</b> back to checkpoint, <b>G</b> garage, <b>M</b> mute. A gamepad works too.</span><span class="tc">Steer with your left thumb. Hold Drift going into a corner. The gas is automatic.</span></p>
 </main>
 
+<section id="garage" class="dock" aria-label="Garage">
+  <div class="bar"><nav id="gTabs" class="tabs" aria-label="Garage sections"></nav><div class="purse"><span class="coins"></span><button id="toStages">Stages</button></div></div>
+  <div class="pick"><div id="gList"></div><section id="gDetail" class="detail" aria-live="polite"></section></div>
+</section>
+
 <div id="hud" aria-hidden="true">
-  <div id="where"><b id="hStage"></b><span id="hTime"></span><svg id="map" viewBox="0 0 100 100"><path id="mapRoad"/><path id="mapZones"/><circle id="mapGhost" r="3.2"/><circle id="mapCar" r="4.4"/></svg></div>
+  <div id="where"><b id="hStage"></b><span id="hTime"></span><span id="hCoins"></span><svg id="map" viewBox="0 0 100 100"><path id="mapRoad"/><path id="mapZones"/><circle id="mapGhost" r="3.2"/><circle id="mapCar" r="4.4"/></svg></div>
   <div id="chain"><b id="cPts"></b><b id="cMult"></b><i id="cFuse"></i></div>
   <div id="toast"></div>
   <div id="count"></div>
   <div id="score"><b id="hScore">0</b><div id="goal"><i id="gFill"></i></div><span id="gNext"></span></div>
-  <div id="speed"><b id="hSpeed">0</b><span>km/h</span></div>
+  <div id="speed"><b id="hAngle"></b><b id="hSpeed">0</b><span>km/h</span></div>
   <p id="tip"></p>
 </div>
 <div id="tools"><button id="bPause" aria-label="Pause"><svg viewBox="0 0 20 20"><path d="M5 3h3.5v14H5zM11.5 3H15v14h-3.500z"/></svg></button><button id="bRestart" aria-label="Restart stage"><svg viewBox="0 0 20 20"><path d="M10 3a7 7 0 1 0 7 7h-2.600A4.4 4.4 0 1 1 10 5.600V9l5.5-4.500L10 0z"/></svg></button></div>
@@ -53,11 +58,14 @@
 
 <script src="lib/three.min.js"></script>
 <script src="js/tracks.js"></script>
+<script src="js/cars.js"></script>
 <script src="js/car.js"></script>
 <script src="js/score.js"></script>
 <script src="js/bot.js"></script>
+<script src="js/daily.js"></script>
 <script src="js/world.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/garage.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

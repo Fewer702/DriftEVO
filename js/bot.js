@@ -4,9 +4,9 @@ const { clamp, wrap, RAD, TUNE } = DE;
 class Bot {
   constructor(o = {}) { this.pace = o.pace || .9; this.hold = !!o.hold; this.side = 1; this.lastSwap = 0; }
   drive(car) {
-    const t = car.t, sf = DE.SURF[car.surf], v = Math.max(car.v, 5), at = s => Math.min(t.n - 1, Math.round(car.f + v * s / t.STEP));
+    const t = car.t, S = car.spec, grip = n => S.grip * (n === 'a' || n === 'p' ? 1 : S.loose), sf = { lat: DE.SURF[car.surf].lat * grip(car.surf), grip: DE.SURF[car.surf].grip * grip(car.surf) }, v = Math.max(car.v, 5), at = s => Math.min(t.n - 1, Math.round(car.f + v * s / t.STEP));
     let kMax = 0, soon = 0;
-    for (let s = 0; s < 1.5; s += .1) { const i = at(s), k = Math.abs(t.k[i]), lat = DE.SURF[t.surf[i]].lat;
+    for (let s = 0; s < 1.5; s += .1) { const i = at(s), k = Math.abs(t.k[i]), lat = DE.SURF[t.surf[i]].lat * grip(t.surf[i]);
       const room = Math.sqrt(lat * .72 * this.pace / Math.max(k, .001)) + s * 9; if (!kMax || room < kMax) kMax = room; }
     for (let s = .1; s < .7; s += .1) { const k = t.k[at(s)]; if (Math.abs(k) > Math.abs(soon)) soon = k; }
     const k = t.k[at(.22)], relDir = wrap(car.dir - car.roadH);
@@ -23,10 +23,17 @@ class Bot {
         turn = this.side * 7 / v + turn * .5;
       }
       const b = Math.asin(clamp(turn * v / sf.lat, -.95, .95)) / RAD, side = Math.sign(car.beta || turn);
-      inp.steer = clamp((b * 1.05 - side * TUNE.holdAngle * inp.gas) / TUNE.driftAngle + (b - car.beta / RAD) * .012, -1, 1);
+      inp.steer = clamp((b * 1.05 - side * TUNE.holdAngle * inp.gas) / (TUNE.driftAngle * S.angle) + (b - car.beta / RAD) * .012, -1, 1);
     }
     return inp;
   }
 }
+// Drives a whole stage at once and returns the score. Used to set badges for the daily road.
+DE.trial = (stage, opts, spec) => {
+  const t = DE.build(stage), car = new DE.Car(t, spec), sc = new DE.Score(t), bot = new Bot(opts); let time = 0, lost = 0;
+  while (car.f < t.finish && time < 120) { car.step(1 / 120, bot.drive(car)); sc.step(1 / 120, car); time += 1 / 120; for (const e of sc.events.splice(0)) if (e.type === 'lost') lost++; }
+  sc.bank(); return { score: sc.total, time, lost };
+};
+DE.badgesFrom = top => [.3, .55, .8, .98].map(k => Math.round(top * k / 250) * 250);
 DE.Bot = Bot;
 }

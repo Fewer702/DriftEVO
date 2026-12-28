@@ -15,7 +15,7 @@ const Sound = DE.Sound = {
     if (!ac) return; const t = ac.currentTime, v = Math.abs(car.v), gears = [0, 11, 19, 28, 38, 60]; let g = 1; while (v > gears[g] && g < 5) g++;
     const rpm = (v - gears[g - 1] * .55) / (gears[g] - gears[g - 1] * .55) + (car.slide ? .22 : 0), f = 48 + rpm * 105;
     eng.frequency.setTargetAtTime(f, t, .04); eng2.frequency.setTargetAtTime(f / 2, t, .04); Sound.lp.frequency.setTargetAtTime(350 + rpm * 1100 + inp.gas * 400, t, .06); engG.gain.setTargetAtTime(on ? .1 + inp.gas * .07 : 0, t, .08);
-    const s = on && car.slide ? Math.min(1, Math.abs(car.beta) * 1.6) * Math.min(1, v / 14) : 0; skidF.frequency.setTargetAtTime(car.surf === 'a' ? 950 + v * 14 : car.surf === 'd' ? 420 : 2400, t, .1); skidG.gain.setTargetAtTime(s * (car.surf === 'a' ? .34 : .5), t, .05);
+    const s = on && car.slide ? Math.min(1, Math.abs(car.beta) * 1.6) * Math.min(1, v / 14) * (car.fly ? 0 : 1) : 0; skidF.frequency.setTargetAtTime(car.surf === 'a' ? 950 + v * 14 : car.surf === 'd' || car.surf === 'g' ? 420 : car.surf === 'p' ? 1500 : 2400, t, .1); skidG.gain.setTargetAtTime(s * (car.surf === 'a' ? .34 : .45), t, .05);
   },
   tone(freqs, gap = .07, type = 'triangle', vol = .22) { if (!ac) return; freqs.forEach((f, i) => { const t = ac.currentTime + i * gap, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(g).connect(out); o.start(t); o.stop(t + .3); }); },
   mute(m) { muted = m; if (out) out.gain.setTargetAtTime(m ? 0 : .5, ac.currentTime, .02); },

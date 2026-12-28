@@ -8,8 +8,10 @@ const LOOKS = {
     ground: ['#d97a3e', '#e89650', '#b95a32'], rock: '#b34f2e', road: '#5d5560', water: null, hills: 26, rail: '#fff4e6', railZone: '#ffd21f', kerb: ['#1496a8', '#fff4e6'] },
   summit: { top: '#14235c', mid: '#3f7fc0', low: '#c9f0ee', fog: '#a4cfe4', sun: '#e6f4ff', sunAt: [40, 48, -60], hemi: ['#d4ecff', '#7f9cc4'], light: 1.25, amb: 1.15,
     ground: ['#eef7fb', '#d6e9f4', '#b7d3e8'], rock: '#6a7fa6', road: '#4b5675', water: null, hills: 34, rail: '#ff6a3d', railZone: '#ffd21f', kerb: ['#ff6a3d', '#ffffff'] },
+  arena: { top: '#0e1140', mid: '#3b2f9e', low: '#e85fa8', fog: '#5a3f9c', sun: '#fff6e8', sunAt: [30, 80, -40], hemi: ['#c8c4ff', '#3d5a6e'], light: 1.75, amb: 1.35,
+    ground: ['#2f8f5a', '#3aa566', '#237048'], rock: '#3a3f74', road: '#565a86', water: null, hills: 5, rail: '#fff4e6', railZone: '#ffd21f', kerb: ['#19b5c9', '#fff4e6'] },
 };
-const ROAD = { d: '#b5713f', i: '#a9e4f2' };
+const ROAD = { d: '#b5713f', i: '#a9e4f2', g: '#4fae5c', p: '#f7a52b' };
 const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 function noise(x, z) {
@@ -48,32 +50,29 @@ function banner(text, bg, ink, w = 15) {
   return new T3.Mesh(new T3.PlaneGeometry(w, w / 8), new T3.MeshBasicMaterial({ map: tex, side: T3.DoubleSide }));
 }
 
-function makeCar(paint, ghost) {
+function makeCar(def, paint, ghost) {
   const g = new T3.Group(), body = new T3.Group(); g.add(body);
-  const mat = (c, o = {}) => ghost ? new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false }) : new T3.MeshPhongMaterial({ color: c, flatShading: true, shininess: 60, specular: '#555555', ...o });
-  const paintM = mat(paint), dark = mat('#1b1626'), glass = mat('#2b2f55', { shininess: 140, specular: '#aaccff' });
-  const side = (pts, width, m, y = 0) => {
+  const see = ghost && new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false });
+  const mat = (c, o = {}) => see || new T3.MeshPhongMaterial({ color: c, flatShading: true, shininess: 60, specular: '#555555', ...o }), lamp = c => see || new T3.MeshBasicMaterial({ color: c });
+  const M = { P: mat(paint), D: mat('#1b1626'), W: mat('#fff4e6'), H: lamp('#fff7d0'), R: lamp('#a3142c') }, glass = mat('#2b2f55', { shininess: 140, specular: '#aaccff' });
+  const side = (pts, width, m) => {
     const s = new T3.Shape(); pts.forEach(([x, h], i) => i ? s.lineTo(x, h) : s.moveTo(x, h));
     const e = new T3.ExtrudeGeometry(s, { depth: width - .12, bevelEnabled: true, bevelThickness: .06, bevelSize: .05, bevelSegments: 1 });
-    e.translate(0, y, -(width - .12) / 2); e.rotateY(-Math.PI / 2); const o = new T3.Mesh(e, m); o.castShadow = !ghost; body.add(o); return o;
+    e.translate(0, 0, -(width - .12) / 2); e.rotateY(-Math.PI / 2); const o = new T3.Mesh(e, m); o.castShadow = !ghost; body.add(o);
   };
   const box = (w, h, d, x, y, z, m) => { const o = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = !ghost; body.add(o); return o; };
-  side([[-2.05, .34], [-2.12, .78], [-1.95, .92], [-1.2, .95], [.75, .86], [1.95, .7], [2.15, .55], [2.12, .3]], 1.78, paintM);
-  side([[-1.55, .9], [-.95, 1.3], [.05, 1.34], [.85, .86]], 1.42, glass);
-  side([[-1.02, 1.3], [-.95, 1.37], [.03, 1.4], [.16, 1.31]], 1.34, paintM);
-  for (const x of [-.92, .92]) { box(.1, .16, 2.1, x, .3, 0, dark); }
-  box(1.7, .06, .4, 0, 1.24, -2.0, paintM); for (const x of [-.6, .6]) box(.07, .3, .2, x, 1.08, -1.95, dark);
-  box(1.8, .1, .35, 0, .27, 2.12, dark); box(1.5, .14, .1, 0, .34, -2.15, dark);
-  box(.34, 1e-2 + .02, 1.6, 0, .87, 1.1, mat('#fff4e6')).rotation.x = .13;
-  const lamp = c => ghost ? mat(c) : new T3.MeshBasicMaterial({ color: c });
-  for (const x of [-.62, .62]) { box(.38, .13, .06, x, .6, 2.17, lamp('#fffbe0')); }
-  const brake = []; for (const x of [-.6, .6]) brake.push(box(.42, .14, .06, x, .73, -2.16, lamp('#a3142c')));
-  const wheels = [], tyre = new T3.CylinderGeometry(.36, .36, .28, 14).rotateZ(Math.PI / 2), rim = new T3.CylinderGeometry(.21, .21, .3, 5).rotateZ(Math.PI / 2);
-  for (const [x, z] of [[-.84, 1.32], [.84, 1.32], [-.86, -1.3], [.86, -1.3]]) {
-    const w = new T3.Group(), spin = new T3.Group(); const a = new T3.Mesh(tyre, dark); a.castShadow = !ghost;
-    spin.add(a, new T3.Mesh(rim, mat('#fff4e6'))); w.add(spin); w.position.set(x, .36, z); g.add(w); wheels.push({ w, spin });
+  side(def.body, def.w, M.P); side(def.glass, def.gw, glass); side(def.roof, def.gw - .08, M.P);
+  for (const [w, h, d, x, y, z, c] of def.boxes) box(w, h, d, x, y, z, M[c]);
+  const [hx, hy, hz] = def.head, [tx, ty, tz] = def.tail, brake = [];
+  for (const q of [-1, 1]) { box(def.track ? .12 : .38, .13, .08, hx * q, hy, hz, M.H); box(def.track ? .14 : .42, .14, .08, tx * q, ty, tz, M.R); } brake.push(M.R);
+  const r = def.r, wide = def.track ? .4 : .28, wheels = [], tyre = new T3.CylinderGeometry(r, r, wide, 14).rotateZ(Math.PI / 2), rim = new T3.CylinderGeometry(r * .6, r * .6, wide + .02, def.rim).rotateZ(Math.PI / 2), x = def.track || def.w / 2 - .05;
+  for (const [q, z] of [[-x, def.axles[0]], [x, def.axles[0]], [-x, def.axles[1]], [x, def.axles[1]]]) {
+    const w = new T3.Group(), spin = new T3.Group(), a = new T3.Mesh(tyre, M.D); a.castShadow = !ghost; spin.add(a, new T3.Mesh(rim, M.W)); w.add(spin); w.position.set(q, r, z); g.add(w); wheels.push({ w, spin });
   }
-  return { group: g, body, wheels, brake, paint: paintM };
+  return { group: g, body, wheels, brake, paint: M.P, def, ghost };
+}
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 8, 64, 64, 64); q.addColorStop(0, '#fff'); q.addColorStop(.5, '#ffffff99'); q.addColorStop(1, '#fff0'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new T3.CanvasTexture(c);
 }
 
 class World {
@@ -85,8 +84,9 @@ class World {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -.0006; this.sun.shadow.normalBias = .05;
     Object.assign(this.sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 260 });
     this.scene.add(this.hemi, this.sun, this.sun.target);
-    this.car = makeCar('#ff4f5e'); this.ghost = makeCar('#ffffff', true); this.ghost.group.visible = false;
-    this.scene.add(this.car.group, this.ghost.group);
+    this.car = makeCar(DE.CARS[0], '#ff4f5e'); this.ghost = makeCar(DE.CARS[0], '#ffffff', true); this.ghost.group.visible = false;
+    this.scene.add(this.car.group, this.ghost.group); this.smoke = null;
+    this.glow = new T3.Mesh(new T3.PlaneGeometry(4.6, 7.4).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ map: glowTexture(), transparent: true, depthWrite: false, blending: T3.AdditiveBlending })); this.glow.position.y = .06; this.glow.visible = false; this.car.group.add(this.glow);
     this.initSmoke(); this.initMarks(); this.pitch = 0; this.roll = 0; this.shake = 0; this.camDir = null;
   }
   size(w, h, dockPx = 0) {
@@ -94,6 +94,19 @@ class World {
     this.cam.aspect = w / h; this.tall = w < h;
     if (dockPx) this.cam.setViewOffset(w, h, 0, dockPx / 2, w, h); else this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
+  }
+  // Swap the car, its paint, smoke colour and underglow. smoke and glow may be null.
+  dress(def, paint, smoke, glow) {
+    if (this.car.def !== def) for (const k of ['car', 'ghost']) {
+      const old = this[k]; old.group.remove(this.glow); this.scene.remove(old.group); old.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+      this[k] = makeCar(def, k === 'car' ? paint : '#ffffff', k === 'ghost'); this[k].group.visible = k === 'car'; this.scene.add(this[k].group); if (k === 'car') this.car.group.add(this.glow);
+    }
+    this.car.paint.color.set(paint); this.smoke = smoke; this.glow.visible = !!glow; if (glow) this.glow.material.color.set(glow);
+  }
+  // got[i] is true for coins already picked up.
+  drawCoins(got) {
+    const o = this.coinO ||= new T3.Object3D(), a = (this.time || 0) * 3;
+    this.t.coins.forEach((c, i) => { o.position.set(c.x, c.y + 1 + Math.sin(a + i) * .1, c.z); o.rotation.y = a + i * .5; o.scale.setScalar(got?.[i] ? 0 : 1); o.updateMatrix(); this.coins.setMatrixAt(i, o.matrix); }); this.coins.instanceMatrix.needsUpdate = true;
   }
   load(t) {
     if (this.stageRoot) { this.scene.remove(this.stageRoot); this.stageRoot.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
@@ -142,7 +155,7 @@ class World {
   road(t, L, root) {
     const H = t.HALF, W = t.WALL, lit = o => new T3.MeshLambertMaterial({ vertexColors: true, side: T3.DoubleSide, ...o });
     const add = (g, m = lit(), sh) => { const o = new T3.Mesh(g, m); o.receiveShadow = true; o.castShadow = !!sh; root.add(o); return o; };
-    const base = { a: C(L.road), d: C(ROAD.d), i: C(ROAD.i) }, tmp = new T3.Color(), shade = i => tmp.copy(base[t.surf[i]]).offsetHSL(0, 0, (hash(i, 3) - .5) * .012);
+    const base = { a: C(L.road), d: C(ROAD.d), i: C(ROAD.i), g: C(ROAD.g), p: C(ROAD.p) }, tmp = new T3.Color(), shade = i => tmp.copy(base[t.surf[i]]).offsetHSL(0, 0, (hash(i, 3) - .5) * .012);
     add(strip(t, () => [H, 0, -H, 0], shade));
     const shoulder = C(L.road).multiplyScalar(.72); add(strip(t, () => [W + .5, -.02, H, -.02], () => shoulder)); add(strip(t, () => [-H, -.02, -W - .5, -.02], () => shoulder));
     const skirt = C(L.rock); add(strip(t, () => [W + 3.2, -5, W + .5, -.02], () => skirt)); add(strip(t, () => [-W - .5, -.02, -W - 3.2, -5], () => skirt));
@@ -161,8 +174,15 @@ class World {
       for (const s of [1, -1]) { const w = len > 2 ? 2.2 : 1.5, v = [[0, s * w], [len, 0], [len * 1.5, 0], [len * .5, s * w]]; for (const k of [0, 1, 2, 0, 2, 3]) put(...v[k]); } const col = []; for (let k = 0; k < p.length; k += 3) col.push(c.r, c.g, c.b); return [p, col]; };
     let ap = [], ac = []; for (const z of t.zones) for (let i = z.from + 4; i < z.to - 3; i += 8) { const [p, c] = arrow(i, 0, 4, yel); ap = ap.concat(p); ac = ac.concat(c); }
     if (ap.length) add(geo(ap, ac), flatM());
-    const hot = C('#ff3d8b'), hot2 = C('#fff4e6');
-    for (const b of t.boosts) { add(strip(t, () => [H - 1, .03, -H + 1, .03], () => hot, b, b + 4), flatM()); ap = []; ac = []; for (const o of [-3.6, 0, 3.6]) for (const q of [0, 1, 2]) { const [p, c] = arrow(b + q, o, 1.4, hot2); ap = ap.concat(p); ac = ac.concat(c); } const m = add(geo(ap, ac), flatM()); m.position.y = .02; }
+    const hot = C('#ffb01f'), red = C('#ff2f4e'), hot2 = C('#fff4e6');
+    for (const b of t.boosts) { const bs = b.super; add(strip(t, () => [H - 1, .03, -H + 1, .03], () => bs ? red : hot, b.i, b.i + 4), flatM()); ap = []; ac = []; for (const o of [-3.6, 0, 3.6]) for (const q of [0, 1, 2]) { const [p, c] = arrow(b.i + q, o, 1.4, hot2); ap = ap.concat(p); ac = ac.concat(c); } const m = add(geo(ap, ac), flatM()); m.position.y = .02; }
+    // Ramps, and the pads that cut the engine for a moment.
+    for (const j of t.jumps) { const up = i => clamp(i - j, 0, 3) / 3 * .9 + .01, end = j + 3;
+      add(strip(t, i => [H - .6, up(i), -H + .6, up(i)], i => (i - j) % 2 ? yel : C('#2a1740'), j, end), lit(), true);
+      for (const s of [1, -1]) add(strip(t, i => [s * (H - .6), up(i), s * (H - .6), 0], () => K[0], j, end)); 
+      const x = t.x[end], z = t.z[end], c = Math.cos(t.h[end]) * (H - .6), q = Math.sin(t.h[end]) * (H - .6), y = t.y[end]; add(geo([x + c, y + .91, z - q, x - c, y + .91, z + q, x + c, y, z - q, x - c, y + .91, z + q, x - c, y, z + q, x + c, y, z - q], Array.from({ length: 6 }, () => [K[0].r, K[0].g, K[0].b]).flat())); }
+    for (const c of t.cuts) add(strip(t, () => [H - 1, .03, -H + 1, .03], i => (i - c) % 2 ? white : C('#19b5c9'), c, c + 3), flatM());
+    this.coins = new T3.InstancedMesh(new T3.CylinderGeometry(.62, .62, .14, 14).rotateX(Math.PI / 2), new T3.MeshPhongMaterial({ color: '#ffc21a', emissive: '#c98200', shininess: 90 }), Math.max(1, t.coins.length)); this.coins.frustumCulled = false; root.add(this.coins);
     // Start line, finish line and gates.
     for (const i of [t.start, t.finish]) for (let c = 0; c < 12; c++) for (let r = 0; r < 2; r++) { const w = (H - .8) / 6, o = -H + .8 + c * w, g = strip(t, () => [o + w, .04, o, .04], () => (c + r) % 2 ? white : C('#2a1740'), i + r, i + r + 1); add(g); }
     const post = flat('#2a1740'), gate = (i, text, bg, ink) => { const g = new T3.Group(); for (const s of [-1, 1]) { const p = new T3.Mesh(new T3.BoxGeometry(.7, 9, .7), post); p.position.set(s * (W + .7), 3.5, 0); p.castShadow = true; g.add(p); }
@@ -189,6 +209,20 @@ class World {
       inst(new T3.BoxGeometry(2.8, .5, .5), cm, cactus, (s, o) => at(o, s, 2.4, k(s))); inst(new T3.BoxGeometry(.5, 1.9, .5).translate(1.3, 0, 0), cm, cactus, (s, o) => at(o, s, 3.3, k(s)));
       inst(new T3.IcosahedronGeometry(1), vary(flat('#c9b04a')), bush, (s, o) => { at(o, s, .3, k(s)); o.scale.y *= .6; });
       for (const [r, h, y, c] of [[9, 26, 11, '#c65f35'], [8.2, 9, 28, '#e88a4c'], [8.8, 5, 34, '#a84728']]) inst(new T3.CylinderGeometry(r * .86, r, h, 8), vary(flat(c)), mesa, (s, o) => at(o, s, y, .7 + s[4] * .9));
+    } else if (kind === 'arena') {
+      // Grandstands full of people, floodlights and flags.
+      const pos = [], col = [], cube = (x, y, z, w, h, d, c) => { const b = new T3.BoxGeometry(w, h, d).toNonIndexed(); b.translate(x, y, z); pos.push(...b.attributes.position.array); for (let i = 0; i < 36; i++) col.push(c.r, c.g, c.b); };
+      const crowd = ['#ff4f5e', '#ffd21f', '#19b5c9', '#fff4e6', '#ff3d8b', '#7b4dff'].map(C), step = [C('#4a4f8c'), C('#5b61a3')];
+      for (let r = 0; r < 6; r++) { cube(0, r * .55, r * 1.5, 26, 2 + r * 1.1, 1.5, step[r % 2]); for (let i = 0; i < 17; i++) if (R() < .8) cube(-12 + i * 1.5, 1.5 + r * 1.1, r * 1.5, .6, 1, .5, crowd[R() * 6 | 0]); }
+      cube(0, 11, 5, 27, .4, 11, C('#fff4e6')); for (const x of [-12.5, 12.5]) cube(x, 5.5, 9, .5, 11, .5, C('#2a1740'));
+      const g = geo(pos, col), stands = [], towers = [];
+      for (let i = 14; i < t.n - 20; i += 9) for (const s of [1, -1]) { const x = t.x[i] + Math.cos(t.h[i]) * s * 21, z = t.z[i] - Math.sin(t.h[i]) * s * 21, a = Math.atan2(x - t.x[i], z - t.z[i]);
+        let near = 1e9; for (let q = 0; q < t.n; q += 2) for (const w of [-13, 0, 13]) for (const u of [0, 10]) near = Math.min(near, Math.hypot(t.x[q] - (x + Math.cos(a) * w + Math.sin(a) * u), t.z[q] - (z - Math.sin(a) * w + Math.cos(a) * u)));
+        if (near < 14 || stands.some(p => Math.hypot(p[0] - x, p[2] - z) < 32)) continue; (stands.length % 3 === 2 ? towers : stands).push([x, t.y[i] - .6, z, a]); if (stands.length % 3 === 2 && towers.length) stands.push([x, -999, z, a]); }
+      const sm = new T3.MeshLambertMaterial({ vertexColors: true, flatShading: true }); inst(g, sm, stands, (s, o) => { o.rotation.y = s[3]; at(o, s, 0, 1); });
+      inst(new T3.CylinderGeometry(.4, .7, 26, 6), flat('#8a8fc4'), towers, (s, o) => { o.rotation.y = s[3]; at(o, s, 13, 1); }); inst(new T3.BoxGeometry(9, 4.5, .6), new T3.MeshBasicMaterial({ color: '#fffbe6' }), towers, (s, o) => { o.rotation.y = s[3]; at(o, s, 27, 1); });
+      const flags = rest.filter((s, i) => i % 5 === 0); inst(new T3.CylinderGeometry(.1, .1, 9, 5), flat('#fff4e6'), flags, (s, o) => { o.rotation.y = 0; at(o, s, 4.5, 1); }); inst(new T3.BoxGeometry(2.6, 1.6, .08).translate(1.3, 0, 0), flat('#ff3d8b'), flags, (s, o) => { o.rotation.y = 0; at(o, s, 8.1, 1); });
+      const trees = rest.filter((s, i) => i % 5 === 2); inst(new T3.CylinderGeometry(.25, .4, 3, 5), flat('#5a3f66'), trees, (s, o) => at(o, s, 1.3, 1)); inst(new T3.IcosahedronGeometry(2.4), vary(flat('#3fb877')), trees, (s, o) => at(o, s, 4, .8 + s[4] * .5));
     } else {
       const k = s => .8 + s[4] * 1.1; inst(new T3.CylinderGeometry(.3, .4, 2, 5), flat('#4b3f5c'), rest, (s, o) => at(o, s, .8, k(s)));
       for (const [r, h, y, c] of [[2.6, 3.4, 3.1, '#2d6b80'], [2, 3, 5, '#3b8193'], [1.3, 2.6, 6.8, '#f4fbff']]) inst(new T3.ConeGeometry(r, h, 7), vary(flat(c)), rest, (s, o) => at(o, s, y, k(s)));
@@ -213,8 +247,8 @@ class World {
   clearMarks() { this.markG.attributes.position.array.fill(0); this.markG.attributes.position.needsUpdate = true; this.lastMark = [null, null]; }
   cut() { this.camDir = null; this.lastMark = [null, null]; }
   effects(dt, car, inp) {
-    const s = Math.sin(car.h), c = Math.cos(car.h), slip = Math.abs(car.beta), hot = car.slide && slip > .12, surf = car.surf;
-    this.smokeM.uniforms.c.value.set(surf === 'd' ? '#e0a878' : surf === 'i' ? '#e8f8ff' : '#fff6f0');
+    const s = Math.sin(car.h), c = Math.cos(car.h), slip = Math.abs(car.beta), hot = car.slide && !car.fly && slip > .12, surf = car.surf;
+    this.smokeM.uniforms.c.value.set(this.smoke && surf !== 'd' ? this.smoke : surf === 'd' ? '#e0a878' : surf === 'i' ? '#e8f8ff' : '#fff6f0');
     [.8, -.8].forEach((side, w) => {
       const x = car.x + c * side - s * 1.3, z = car.z - s * side - c * 1.3, y = car.y;
       if (!hot) { this.lastMark[w] = null; return; }
@@ -224,16 +258,17 @@ class World {
       if (l) { const a = this.markG.attributes.position, q = (this.markI++ % this.markN) * 12; a.array.set(l, q); a.array.set(now, q + 6); a.needsUpdate = true; }
       this.lastMark[w] = now;
     });
+    if (car.landed > .3) { this.shake = .5; for (let i = 0; i < 10; i++) this.puff(car.x + (Math.random() - .5) * 2, car.y + .2, car.z + (Math.random() - .5) * 2, (Math.random() - .5) * 8, (Math.random() - .5) * 8, 1); }
     if (car.hit > 1.5) { this.shake = Math.min(1, car.hit / 9); for (let i = 0; i < 6; i++) this.puff(car.x, car.y + .5, car.z, (Math.random() - .5) * 9, (Math.random() - .5) * 9, .5); }
   }
   pose(m, x, y, z, h, grade = 0) { m.group.position.set(x, y, z); m.group.rotation.set(-Math.atan(grade) * Math.cos(0), h, 0, 'YXZ'); }
   frame(dt, car, inp, menu) {
     const m = this.car, t = this.t; this.time = (this.time || 0) + dt;
-    this.pose(m, car.x, car.y, car.z, car.h, car.grade * Math.cos(car.h - car.roadH));
-    const acc = (inp.gas ? -.025 : .01) + (inp.brake ? .05 : 0); this.pitch += (acc - this.pitch) * Math.min(1, 8 * dt); this.roll += (clamp(car.beta * .16 + car.yaw * .02, -.12, .12) - this.roll) * Math.min(1, 9 * dt);
+    this.pose(m, car.x, car.y + car.air, car.z, car.h, car.grade * Math.cos(car.h - car.roadH));
+    const acc = (inp.gas ? -.025 : .01) + (inp.brake ? .05 : 0) - (car.fly ? car.vy * .025 : 0) - (car.air && !car.fly ? .14 : 0); this.pitch += (acc - this.pitch) * Math.min(1, 8 * dt); this.roll += (clamp(car.beta * .16 + car.yaw * .02, -.12, .12) - this.roll) * Math.min(1, 9 * dt);
     m.body.rotation.set(this.pitch, 0, this.roll);
-    m.wheels.forEach(({ w, spin }, i) => { spin.rotation.x += (i > 1 && car.slide ? car.v * 1.5 + 8 : car.v) * dt / .36; if (i < 2) w.rotation.y = clamp(car.slide ? -car.beta * .85 + car.steer * .15 : car.steer * .45, -.7, .7); });
-    m.brake.forEach(b => b.material.color.set(inp.brake || inp.hand ? '#ff3048' : '#a3142c'));
+    m.wheels.forEach(({ w, spin }, i) => { spin.rotation.x += (i > 1 && car.slide ? car.v * 1.5 + 8 : car.v) * dt / m.def.r; if (i < 2) w.rotation.y = clamp(car.slide ? -car.beta * .85 + car.steer * .15 : car.steer * .45, -.7, .7); });
+    m.brake.forEach(b => b.color.set(inp.brake || inp.hand ? '#ff3048' : '#a3142c'));
     const pa = this.smokeG.attributes.position, aa = this.smokeG.attributes.a;
     this.puffs.forEach((p, i) => { if (p.life > 0) { p.life -= dt / 1.15; p.x += p.vx * dt; p.z += p.vz * dt; p.y += dt * 1.1; p.vx *= 1 - dt * 2; p.vz *= 1 - dt * 2; } pa.setXYZ(i, p.x, p.y, p.z); aa.setXY(i, p.s * (1 + (1 - p.life) * 2.6), Math.max(0, p.life) ** 1.3 * .3); }); pa.needsUpdate = aa.needsUpdate = true;
     const cam = this.cam; let fov = 60;
@@ -243,8 +278,9 @@ class World {
       const want = car.v > 3 ? car.dir + car.beta * .4 : car.h; if (this.camDir === null) this.camDir = want;
       this.camDir += DE.wrap(want - this.camDir) * Math.min(1, 6.5 * dt); this.shake = Math.max(0, this.shake - dt * 3);
       const back = 7.2 + car.v * .035, s = Math.sin(this.camDir), c = Math.cos(this.camDir), j = this.reduced ? 0 : this.shake * .35;
-      cam.position.set(car.x - s * back + (Math.random() - .5) * j, car.y + 3.1 + (Math.random() - .5) * j - car.grade * back * .7, car.z - c * back);
-      cam.lookAt(car.x + s * 5, car.y + 1.1 + car.grade * 5, car.z + c * 5); fov = (this.tall ? 74 : 60) + clamp(car.v - 15, 0, 32) * .45 + (car.boost > 0 ? 5 : 0);
+      this.lift = (this.lift || 0) + (car.air * .6 - (this.lift || 0)) * Math.min(1, 7 * dt);
+      cam.position.set(car.x - s * back + (Math.random() - .5) * j, car.y + this.lift + 3.1 + (Math.random() - .5) * j - car.grade * back * .7, car.z - c * back);
+      cam.lookAt(car.x + s * 5, car.y + this.lift + 1.1 + car.grade * 5, car.z + c * 5); fov = (this.tall ? 74 : 60) + clamp(car.v - 15, 0, 32) * .45 + (car.boost > 0 ? 5 : 0);
     }
     this.fov = this.fov ? this.fov + (fov - this.fov) * Math.min(1, 5 * dt) : fov; cam.fov = this.fov; cam.updateProjectionMatrix();
     this.smokeM.uniforms.h.value = this.r.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));

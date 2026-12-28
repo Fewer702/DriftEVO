@@ -1,7 +1,7 @@
 {
   "name": "driftevo",
   "productName": "DriftEVO",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A stage-based drift game",
   "author": "Fewer702",
   "private": true,

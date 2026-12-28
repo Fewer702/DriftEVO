@@ -1,6 +1,6 @@
 # DriftEVO
 
-A stage-based drift game that runs in the browser. Twelve short stages in three worlds. Each has a score to beat for a bronze, silver, gold and evo badge.
+A stage-based drift game that runs in the browser. Sixteen short stages in four worlds, plus a new daily road. Each has a score to beat for a bronze, silver, gold and evo badge.
 
 ## Play
 
@@ -13,6 +13,7 @@ Open `index.html` in a browser. There is nothing to install or build.
 | Restart stage | R | Y |
 | Back to checkpoint | C | B |
 | Pause | Esc | Start |
+| Garage (from the menu) | G | Y |
 | Mute | M | |
 
 Phones and tablets get on-screen buttons and automatic gas.
@@ -29,7 +30,20 @@ To rebuild it after changing the game, install Node.js, then run `npm install` a
 - A chain grows from ×1 to ×5 with distance and by swinging into the opposite drift. It banks 1.1 seconds after you straighten up.
 - Yellow drift zones pay double. Hold the slide through at least 80% of one for a 500 point bonus.
 - A hard crash or a spin loses the chain. A light tap costs one multiplier step.
-- Badges open the Canyon (5) and the Summit (13), and unlock paint.
+- Jumps pay for time in the air and keep your chain alive.
+- Badges open the Canyon (5), the Summit (13) and the Arena (22), and unlock paint.
+
+## Coins and the garage
+
+| Coins from | Amount |
+| --- | --- |
+| Each coin picked up on the road | 10 |
+| Score | 1 for every 100 points |
+| First bronze, silver, gold, evo on a stage | 100, 200, 400, 800 |
+| Daily quests | 300 to 600 each |
+| First finished run of the day | 100 per day in a row, up to 700 |
+
+Coins are paid when you finish a run. They buy six cars, four upgrades per car, tyre smoke colours and underglow. Every badge can be won in the free starter car.
 
 Progress and best-run ghosts are saved in the browser you play in.
 
@@ -38,6 +52,9 @@ Progress and best-run ghosts are saved in the browser you play in.
 | File | What it does |
 | --- | --- |
 | `js/tracks.js` | Stage layouts, badge scores, road builder |
+| `js/cars.js` | The six cars, their 2D art, upgrades and prices |
+| `js/daily.js` | Daily road generator and quests |
+| `js/garage.js` | Garage screen, paint, smoke and glow prices |
 | `js/car.js` | Handling. Tune it in `TUNE` |
 | `js/score.js` | Scoring. Tune it in `RULES` |
 | `js/bot.js` | The driver behind the menu |
