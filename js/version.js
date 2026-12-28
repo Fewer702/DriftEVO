@@ -1,2 +1,2 @@
 globalThis.DE = globalThis.DE || {};
-DE.VERSION = '1.2.0';
+DE.VERSION = '1.2.1';

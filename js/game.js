@@ -90,7 +90,8 @@ function menu() {
   $('worlds').innerHTML = WORLDS.map(w => `<button data-w="${w.id}" aria-current="${w.id === view}">${w.name}<small>${total < w.need ? `${w.need} badges` : `${w.stages.reduce((n, s) => n + earned(s), 0)} of 16`}</small></button>`).join('') + `<button data-w="daily" aria-current="${view === 'daily'}">Daily<small>${streak() ? `Day ${streak()} streak` : 'New road'}</small></button>`;
   $('stages').innerHTML = (view === 'daily' ? [stage] : WORLDS.find(w => w.id === view).stages).map(s => { const r = route(trackOf(s)); return `<button data-s="${s.id}" aria-pressed="${s === stage}"><svg class="route" viewBox="0 0 100 100" aria-hidden="true"><path d="${r.road}"/><path class="z" d="${r.zones}"/></svg><strong>${s.name}</strong><span class="row">${TIERS.map((_, i) => badge(i, earned(s) > i)).join('')}</span></button>`; }).join('');
   const mine = save.done[stage.id] || [], quests = DE.challenges(stage).map((c, i) => `<div class="quest${mine[i] ? ' done' : ''}"><strong>${c.text}</strong><span class="price">${coinIcon}${num(mine[i] ? c.again : c.pay)}${mine[i] ? '<em>to do it again</em>' : ''}</span></div>`).join('');
-  $('tasks').innerHTML = view === 'daily' ? '' : quests; if (view === 'daily') $('stages').innerHTML += quests;
+  $('tasks').innerHTML = quests; if (view === 'daily') $('stages').innerHTML += `<div class="note"><strong>${streak() ? `Day ${streak()} streak` : 'No streak yet'}</strong><p>There is a new road here every day. Finish one of its challenges each day to build a streak, worth up to 700 extra coins.</p></div>`;
+  document.body.classList.toggle('daily', view === 'daily');
   $('kLine').innerHTML = `<b>${binds.drive(1)}</b> or <b>${binds.drive(0)}</b> to drive, <b>${binds.label('hand')}</b> handbrake, <b>${binds.label('restart')}</b> restart, <b>${binds.label('check')}</b> back to checkpoint. A gamepad works too.`; $('ver').textContent = `Version ${DE.VERSION}`;
   const best = save.best[stage.id], need = stage.daily ? 0 : worldOf(stage).need - total;
   $('dName').textContent = stage.name; $('dBest').textContent = best ? `Your best is ${num(best)}` : 'Not driven yet';
@@ -98,7 +99,9 @@ function menu() {
   $('drive').disabled = need > 0; $('drive').textContent = need > 0 ? `Earn ${need} more badge${need > 1 ? 's' : ''} to drive here` : 'Drive';
   $('worlds').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); fit();
 }
-function choose(s) { if (s !== stage) { stage = s; load(); attract(); } view = s.daily ? 'daily' : s.world; if (open(s) && !s.daily) { save.stage = s.id; store(); } menu(); }
+// A short fade hides the jump between two stages behind the menu.
+function soften() { if (!world.reduced) $('view').animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 350, easing: 'ease-out' }); }
+function choose(s) { if (s !== stage) { stage = s; load(); attract(); soften(); } view = s.daily ? 'daily' : s.world; if (open(s) && !s.daily) { save.stage = s.id; store(); } menu(); }
 $('worlds').onclick = e => { const b = e.target.closest('button'); if (b) { choose(b.dataset.w === 'daily' ? DE.daily() : WORLDS.find(w => w.id === b.dataset.w).stages[0]); $('worlds').querySelector('[aria-current=true]').focus(); } };
 $('stages').onclick = e => { const b = e.target.closest('button'); if (b && view !== 'daily') choose(stages.find(s => s.id === b.dataset.s)); };
 $('drive').onclick = () => go();
@@ -116,7 +119,7 @@ function load() {
   $('goal').innerHTML = '<i id="gFill"></i>' + stage.badges.map((b, i) => badge(i, false).replace('<svg', `<svg style="left:${b / stage.badges[3] * 100}%"`)).join('');
 }
 function attract() { car = new DE.Car(track, mySpec()); car.reset(track.start + 8, 20); bot = new DE.Bot({ pace: .85 }); world.cut(); world.ghost.group.visible = false; }
-function show(m) { mode = m; document.body.className = `${m === 'menu' || m === 'garage' ? m : m === 'drive' ? 'play' : 'play over'}${document.body.classList.contains('touch') ? ' touch' : ''}`; $('sheet').hidden = m === 'menu' || m === 'garage' || m === 'drive'; fit(); }
+function show(m) { mode = m; document.body.className = `${view === 'daily' ? 'daily ' : ''}${m === 'menu' || m === 'garage' ? m : m === 'drive' ? 'play' : 'play over'}${document.body.classList.contains('touch') ? ' touch' : ''}`; $('sheet').hidden = m === 'menu' || m === 'garage' || m === 'drive'; fit(); }
 function home() { dress(); view = stage.daily ? 'daily' : stage.world; attract(); show('menu'); menu(); }
 
 /* a run */

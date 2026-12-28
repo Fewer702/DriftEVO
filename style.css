@@ -73,6 +73,16 @@ body:not(.menu) :is(#title,#dock),body:not(.garage) #garage,body:not(.play) :is(
 .stat{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:8px;font-weight:600;font-size:15px}.stat .meter{height:10px;position:relative}
 #gDetail .car{width:100%;max-height:150px}
 
+/* Everything in the dock has a set size, so choosing a stage or a car never moves it. */
+#stages{grid-auto-rows:clamp(150px,13vh + 66px,184px)}.left #stages{flex:none}
+#stages strong,.detail h2,#dBest{white-space:nowrap}
+#tasks .quest{height:54px}#tasks .price{flex:none}
+.note{grid-column:span 3;justify-content:center;background:none!important;border:2px solid var(--soft)}.note p{max-width:60ch}
+.detail .go{height:52px;flex:none;line-height:1.15}
+#gDetail>p{min-height:2.8em}
+#gList.cars{grid-auto-rows:minmax(0,1fr)}#garage .pick{height:346px}
+#gList .foot{flex-wrap:nowrap;white-space:nowrap}
+
 /* in the car */
 .over :is(#speed,#chain,#toast,#tip,#tools,#touch,#where,#score){display:none!important}
 #hud{position:fixed;inset:0;pointer-events:none;color:var(--paper);font-weight:700}
@@ -113,11 +123,20 @@ body:not(.menu) :is(#title,#dock),body:not(.garage) #garage,body:not(.play) :is(
   .pick{grid-template-columns:minmax(0,1fr)}#stages{gap:6px}#stages button{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 8px;align-items:center;padding:6px 8px}#stages svg.route{height:48px;grid-row:1/3}#stages strong{font-size:16px;align-self:end}#stages .row .badge{width:18px;height:20px}#title p{font-size:15px}
   #tasks{grid-template-columns:minmax(0,1fr);gap:4px}#tasks .quest{flex-wrap:nowrap;padding:4px 8px}#hTasks{font-size:13px;max-width:42vw;margin-top:8px}.binds{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,104px))}#toKeys{margin-left:auto}
   #dBadges{grid-template-columns:repeat(4,auto);font-size:15px}#dBadges li{flex-direction:column;gap:2px}#keys{display:none}
-  #gList.ups{gap:6px}#gList .foot{gap:4px}.pips i{width:20px}#gDetail .stat{font-size:14px}#gDetail p{font-size:15px;line-height:1.25}#gDetail{gap:4px}.sw button{width:54px;font-size:13px;min-height:50px}.sw{gap:2px}#gList .card strong{font-size:16px}
+  #gList.ups{gap:6px}#gList .foot{gap:4px}.pips i{width:20px}#gDetail .stat{font-size:14px}#gDetail p{font-size:15px;line-height:1.25}#gDetail{gap:4px}#gList .card strong{font-size:16px}
   #where{left:12px;top:12px}#map{width:78px;height:78px}#score{right:68px}#hScore{font-size:28px}#chain{top:32%}#toast{top:calc(32% + 70px);font-size:18px}#speed{bottom:200px;right:16px}#hSpeed{font-size:34px}#hAngle{font-size:22px}#tip{bottom:235px;width:80vw;font-size:16px}
   #sBody dl{grid-template-columns:1fr 1fr}#sBig b{font-size:40px}
 }
 @media (max-height:620px){#title h1{font-size:40px}#title p{display:none}#stages svg.route{height:44px}#keys{display:none}.detail{gap:2px}.detail h2{font-size:20px}#gList .car{max-height:52px}#gDetail .car{max-height:80px}}
+@media (min-width:861px) and (max-width:1160px){#stages strong{font-size:15px}#tasks .quest{height:78px;flex-direction:column;align-items:flex-start;justify-content:space-between}#gList .card strong,#gList .foot{font-size:15px}}
+@media (max-width:860px){
+  #stages{grid-auto-rows:112px}.detail h2{font-size:18px;line-height:1.2}#tasks{grid-template-columns:minmax(0,1fr);gap:4px}#tasks .quest{height:34px;flex-wrap:nowrap}
+  .daily #stages>*{grid-row:span 2}.note{grid-column:auto}.note p{font-size:15px;line-height:1.25}
+  #gList .foot{flex-direction:column;align-items:flex-start;gap:0}#garage .pick{height:396px}
+  .sw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 2px}.sw strong{grid-column:1/-1;width:auto}.sw button{width:auto!important;min-height:48px!important;padding-top:3px;font-size:13px}.sw i{width:24px;height:24px}.sw .price{gap:2px}#gList.cars{grid-auto-rows:minmax(0,1fr)}#gDetail>p{min-height:4.2em}
+}
+@media (max-width:600px){#stages{grid-auto-rows:62px}#stages strong{white-space:normal;line-height:1.05}.detail h2{font-size:25px}#garage .pick{height:578px;grid-template-rows:1fr auto;gap:10px}#gDetail>p{min-height:0;height:1.25em;overflow:visible}#gList.style{align-content:start}.note p{font-size:14px;line-height:1.2}}
+@media (max-height:620px){#stages{grid-auto-rows:92px}#stages svg.route{height:34px}}
 .touch .kb{display:none}.touch .tc{display:inline}
 .touch #touch{position:fixed;inset:auto 0 0;height:0;display:block}
 .touch:not(.play) #touch{display:none}
@@ -127,3 +146,5 @@ body:not(.menu) :is(#title,#dock),body:not(.garage) #garage,body:not(.play) :is(
 .touch #touch [data-k=left]{left:14px}.touch #touch [data-k=right]{left:104px}.touch #touch [data-k=hand]{right:14px}.touch #touch [data-k=down]{right:104px;width:66px;height:70px}
 .touch #speed{bottom:140px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-width:860px){#worlds{gap:3px}#worlds button{padding:6px 6px;font-size:15px}}
+@media (max-width:600px){#worlds button{padding:6px 4px;font-size:14px}#worlds small{display:none}}
