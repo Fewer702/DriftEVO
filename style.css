@@ -83,6 +83,12 @@ body:not(.menu) :is(#title,#dock),body:not(.garage) #garage,body:not(.play) :is(
 #gList.cars{grid-auto-rows:minmax(0,1fr)}#garage .pick{height:346px}
 #gList .foot{flex-wrap:nowrap;white-space:nowrap}
 
+/* The update prompt: over the menu and the results, never while driving */
+#update{position:fixed;right:20px;top:20px;width:min(340px,calc(100vw - 40px));background:var(--yellow);padding:14px 16px 16px;font-weight:600;z-index:2}
+#update strong{font:20px/1.1 var(--big);display:block;margin-bottom:4px}#update div{display:flex;gap:8px;margin-top:10px}
+#update .go{flex:1;margin:0;font-size:18px;min-height:46px;height:46px}#update .go:hover{background:var(--paper)}#update .later{padding:0 16px;font-weight:700;background:var(--paper)}
+body.play:not(.ended) #update{display:none}
+
 /* in the car */
 .over :is(#speed,#chain,#toast,#tip,#tools,#touch,#where,#score){display:none!important}
 #hud{position:fixed;inset:0;pointer-events:none;color:var(--paper);font-weight:700}

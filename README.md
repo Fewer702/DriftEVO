@@ -24,13 +24,15 @@ Phones and tablets get on-screen buttons and automatic gas.
 
 Each time it opens, the app looks at `version.json` on GitHub, on the `main` and `drift-game` branches. If there is a newer version it downloads the changed files, checks them against their checksums and starts the new version. With no connection it starts the version it already has.
 
+While the game is open it looks again every two minutes. If it finds something, a prompt appears in the menu or when the stage is over, never during a run. Update now installs it and reopens the game.
+
 ### Sending out an update
 
 1. Change the game.
 2. Run `node tools/release.js 1.2.1` with a higher version number.
 3. Commit and push.
 
-Players get it the next time they open the app. GitHub can take about five minutes to show the new files. The repository has to stay public for this to work. You only need a new exe when something in `desktop/` changes: install Node.js, run `npm install` and `npm run build:win`, and copy `dist/DriftEVO.exe` over the one in this folder.
+Players are offered it at the end of their stage, or get it the next time they open the app. GitHub can take about five minutes to show the new files. The repository has to stay public for this to work. You only need a new exe when something in `desktop/` changes: install Node.js, run `npm install` and `npm run build:win`, and copy `dist/DriftEVO.exe` over the one in this folder.
 
 ## Scoring
 
@@ -60,6 +62,7 @@ Open Controls from the menu or the pause screen. Each action has two keys. Chang
 | `js/challenges.js` | Stage challenges and what they pay |
 | `js/daily.js` | Daily road generator |
 | `js/downtown.js` | Downtown buildings, signs, trains and tower |
+| `js/update.js` | Update checks and the prompt, in the app only |
 | `js/keys.js` | Keys and the controls screen |
 | `desktop/updater.js` | The app's updater |
 | `js/garage.js` | Garage screen, paint, smoke and glow prices |

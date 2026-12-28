@@ -119,7 +119,7 @@ function load() {
   $('goal').innerHTML = '<i id="gFill"></i>' + stage.badges.map((b, i) => badge(i, false).replace('<svg', `<svg style="left:${b / stage.badges[3] * 100}%"`)).join('');
 }
 function attract() { car = new DE.Car(track, mySpec()); car.reset(track.start + 8, 20); bot = new DE.Bot({ pace: .85 }); world.cut(); world.ghost.group.visible = false; }
-function show(m) { mode = m; document.body.className = `${view === 'daily' ? 'daily ' : ''}${m === 'menu' || m === 'garage' ? m : m === 'drive' ? 'play' : 'play over'}${document.body.classList.contains('touch') ? ' touch' : ''}`; $('sheet').hidden = m === 'menu' || m === 'garage' || m === 'drive'; fit(); }
+function show(m) { mode = m; document.body.className = `${view === 'daily' ? 'daily ' : ''}${m === 'menu' || m === 'garage' ? m : m === 'drive' ? 'play' : m === 'done' ? 'play over ended' : 'play over'}${document.body.classList.contains('touch') ? ' touch' : ''}`; $('sheet').hidden = m === 'menu' || m === 'garage' || m === 'drive'; fit(); }
 function home() { dress(); view = stage.daily ? 'daily' : stage.world; attract(); show('menu'); menu(); }
 
 /* a run */
@@ -146,7 +146,7 @@ function finish() {
   let bonus = 0; if (stage.daily && !dayOver && save.lastDay !== DE.today() && tasks.some(c => c.ok)) { save.streak = save.lastDay === DE.yesterday() ? save.streak + 1 : 1; save.lastDay = DE.today(); bonus = 100 * Math.min(7, save.streak); sum += bonus; }
   save.coins += sum; store(); purse();
   const total = badges(), opened = WORLDS.filter(w => w.need > before && w.need <= total).map(w => w.name), paints = PAINTS.filter(p => p[2] > before && p[2] <= total).map(p => p[0]);
-  bot = new DE.Bot(); show('done'); world.ghost.group.visible = false;
+  bot = new DE.Bot(); show('done'); DE.updates.remind(); world.ghost.group.visible = false;
   const next = stage.daily ? null : stages[stages.indexOf(stage) + 1], title = now > was ? `${TIERS[now - 1]} badge earned` : pts > old ? 'New best' : now ? `${TIERS[now - 1]} run` : 'Finished';
   const line = now < 4 ? `${num(stage.badges[now] - pts)} more for ${TIERS[now].toLowerCase()}.` : 'Every badge on this stage is yours.';
   const btns = [['Retry', () => begin(true)]]; if (next && open(next)) { const b = ['Next stage', () => { stage = next; save.stage = next.id; store(); load(); begin(false); }]; now > was ? btns.unshift(b) : btns.push(b); } btns.push(['Garage', garage], ['Stages', home]);
