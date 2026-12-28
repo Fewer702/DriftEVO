@@ -35,9 +35,9 @@ Players get it the next time they open the app. GitHub can take about five minut
 ## Scoring
 
 - Points come from sliding forward along new road. More angle, more speed and running close to the edge all pay more. Donuts pay nothing.
-- A chain grows from ×1 to ×5 with distance and by swinging into the opposite drift. It banks 1.1 seconds after you straighten up.
+- A chain grows from ×1 to ×5 with distance and by swinging into the opposite drift. It banks at the end of every yellow zone, and 1.1 seconds after you straighten up. Banking at a zone keeps your multiplier.
 - Yellow drift zones pay double. Hold the slide through at least 80% of one for a 500 point bonus.
-- A hard crash or a spin loses the chain. A light tap costs one multiplier step.
+- A hard crash or a spin loses the multiplier and everything not banked yet. A light tap costs one multiplier step.
 - Jumps pay for time in the air and keep your chain alive.
 - Badges open the Canyon (5), the Summit (13) and the Arena (22), and unlock paint.
 

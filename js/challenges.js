@@ -5,7 +5,7 @@ const num = n => Math.round(n).toLocaleString('en-US');
 const KINDS = {
   zones: { text: n => `Drive ${n} clean zones`, at: r => r.zonesClean },
   links: { text: n => `Link ${n} drifts`, at: r => r.links },
-  chain: { text: n => `Bank a chain of ${num(n)}`, at: r => r.topChain },
+  chain: { text: n => `Score ${num(n)} in one chain`, at: r => r.topChain },
   edge: { text: n => `Drift ${n} m along the edge`, at: r => Math.floor(r.edgeM) },
   air: { text: n => `Spend ${n} s in the air`, at: r => +r.airTime.toFixed(1) },
   hold: { text: n => `Hold a 45° slide for ${n} s`, at: r => +r.bestHold.toFixed(1) },

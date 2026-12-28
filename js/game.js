@@ -163,7 +163,7 @@ function drain() {
     if (type === 'air') { say(`${data.toFixed(1)}s air +${num(Math.round(data * 260))}`); DE.Sound.tone([392, 587]); }
     if (type === 'link') { say('Linked'); DE.Sound.tone([784]); }
     if (type === 'mult') DE.Sound.tone([587 + score.mult * 60]);
-    if (type === 'zone') { say(`Clean zone +${data}`); DE.Sound.tone([659, 988]); }
+    if (type === 'zone') { say(`${data.bonus ? 'Clean zone' : 'Zone'} banked +${num(data.banked + data.bonus)}`); DE.Sound.tone([659, 988]); }
   }
 }
 const num1 = n => n.toLocaleString('en-US');
@@ -176,7 +176,7 @@ function hud(reset) {
   if (hud.t !== key) { const was = hud.dn || []; hud.dn = live3.map(q => q.r.done); if (!reset && hud.dn.some((d, i) => d && !was[i])) { say('Challenge done'); DE.Sound.tone([659, 880, 1319], .08); } hud.t = key;
     $('hTasks').innerHTML = live3.map(q => `<li class="${q.r.done ? 'ok' : q.r.spoilt ? 'no' : ''}"><i></i>${q.text}${q.r.at && !q.r.done ? ` (${num1(q.r.at)})` : ''}</li>`).join(''); }
   if (car.dead > 1.5 && !$('toast').className.includes('on')) say('Engine off', true);
-  const live = score.chain >= 1; $('chain').className = (live ? 'on' : '') + (score.drifting && track.zone[car.idx] >= 0 ? ' zone' : '');
+  const live = score.chain >= 1 || score.run > 0; $('chain').className = (live ? 'on' : '') + (score.drifting && track.zone[car.idx] >= 0 ? ' zone' : '');
   if (live) { put('cPts', num(score.chain)); put('cMult', '×' + score.mult); $('cFuse').style.transform = `scaleX(${1 - clamp(score.idle / DE.RULES.grace, 0, 1)})`; }
   const B = stage.badges, n = DE.badgeFor(stage, score.total); $('gFill').style.width = clamp(shown / B[3] * 100, 0, 100) + '%';
   if (n !== finishBadge || reset) { const it = $('goal').querySelectorAll('.badge'); it.forEach((e, i) => e.classList.toggle('off', i >= n)); if (n > finishBadge && !reset) { it[n - 1].classList.add('pop'); setTimeout(() => it.forEach(e => e.classList.remove('pop')), 500); DE.Sound.tone([784, 988, 1175]); } finishBadge = n; }
