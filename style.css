@@ -180,3 +180,5 @@ body.play:not(.ended) #update{display:none}
 @media (max-width:860px){#toMap{margin-left:0}.dock .bar{flex-wrap:wrap}#worlds{width:100%;display:grid;grid-template-columns:repeat(8,auto)}#worlds button{padding:4px 2px;font-size:15px}#dock .purse{width:100%;justify-content:flex-end}#dock .coins{margin-right:auto}}
 @media (max-width:600px){#worlds{grid-template-columns:repeat(4,1fr);transform:none;margin:8px 0 4px}#worlds button{min-height:36px;font-size:14px}}
 @media (min-width:861px) and (max-width:1160px){.sw button{width:66px}.sw{gap:4px}.sw strong{width:92px}}
+@media (min-width:601px) and (max-width:1000px){#chain{top:118px}#toast{top:196px}#tip{bottom:96px;font-size:17px}}
+@media (max-height:520px){#hTasks{font-size:13px;margin-top:4px}#map{width:70px;height:70px}}

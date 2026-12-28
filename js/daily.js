@@ -2,7 +2,7 @@
 {
 const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const today = (d = new Date()) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return today(d); };
+const yesterday = (d = new Date()) => { d.setDate(d.getDate() - 1); return today(d); };
 const SURFACES = { coast: 'aaa', downtown: 'aaa', island: 'aaa', canyon: 'add', summit: 'aii', arena: 'agp' };
 function clear(t) { // no part of the road comes near another part
   for (let i = 0; i < t.n; i += 3) for (let j = i + 40; j < t.n; j += 3) if ((t.x[i] - t.x[j]) ** 2 + (t.z[i] - t.z[j]) ** 2 < 1300) return false;

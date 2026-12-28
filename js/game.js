@@ -9,6 +9,16 @@ const badge = (tier, on) => `<svg class="badge${on ? '' : ' off'}" viewBox="0 0 
 // Progress lives in this browser. The game still runs when storage is blocked.
 let save = { best: {}, ghost: {}, paint: 0, mute: false, stage: 'c1', cars: { kestrel: {} }, car: 'kestrel', smoke: 0, glow: 0, marks: 0, wrap: 0, own: { wrap: [0], smoke: [0], glow: [0], marks: [0] }, streak: 0, lastDay: 0, day: 0, done: {}, keys: null, rivals: true, style: 'aggressive' };
 try { save = Object.assign(save, JSON.parse(localStorage.getItem('driftevo') || '{}')); } catch {}
+// A damaged or hand-edited save must never stop the game: keep what makes sense and drop the rest.
+{
+  const plain = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, whole = (v, max) => Number.isInteger(v) && v >= 0 && v <= max;
+  const keep = (o, ok) => Object.fromEntries(Object.entries(plain(o)).filter(([, v]) => ok(v)));
+  save.best = keep(save.best, v => Number.isFinite(v) && v > 0); save.done = keep(save.done, v => Array.isArray(v)); save.ghost = keep(save.ghost, v => v && Array.isArray(v.tape));
+  save.cars = Object.fromEntries(Object.entries(plain(save.cars)).filter(([id]) => DE.CARS.some(c => c.id === id)).map(([id, lv]) => [id, keep(lv, v => whole(v, DE.LEVELS))])); save.cars.kestrel ||= {};
+  if (!Number.isFinite(save.coins) || save.coins < 0) save.coins = undefined;
+  save.own = plain(save.own); for (const [k, list] of [['smoke', SMOKES], ['glow', GLOWS], ['marks', MARKS], ['wrap', DE.WRAPS]]) { save.own[k] = Array.isArray(save.own[k]) ? save.own[k].filter(i => whole(i, list.length - 1)) : []; if (!save.own[k].includes(0)) save.own[k].unshift(0); if (!save.own[k].includes(save[k])) save[k] = 0; }
+  if (!whole(save.paint, PAINTS.length - 1)) save.paint = 0; if (!whole(save.streak, 1e6)) save.streak = 0; if (save.style !== 'relaxed') save.style = 'aggressive'; save.rivals = save.rivals !== false;
+}
 const store = () => { try { localStorage.setItem('driftevo', JSON.stringify(save)); } catch {} };
 const earned = s => DE.badgeFor(s, save.best[s.id] || 0), badges = () => stages.reduce((n, s) => n + earned(s), 0), worldOf = s => WORLDS.find(w => w.id === s.world), open = s => s.daily || s.race || badges() >= worldOf(s).need;
 // Saves from before the garage existed get coins for the badges already won.
@@ -32,7 +42,7 @@ function route(t) { // the road as an SVG path in a 100 by 100 box
 
 let world; try { world = new DE.World($('view')); } catch (e) { console.error(e); }
 newDay();
-let race = null, field = null;
+let race = null, field = null, lost = 0;
 let stage = stages.find(s => s.id === save.stage) || stages[0]; if (!open(stage)) stage = stages[0];
 let view = stage.world, mode = 'menu', track, car, score, bot, clock = 0, wait = 0, tape = [], ghost = null, splits = [], cp = null, shown = 0, toastT = 0, tipT = 0, result = null, finishBadge = 0;
 
@@ -155,10 +165,12 @@ function finish() {
   score.bank(); drain(); const old = save.best[stage.id] || 0, was = DE.badgeFor(stage, old), pts = race ? 101 - race.finish() : score.total, now = DE.badgeFor(stage, pts), before = badges();
   if (pts > old) { save.best[stage.id] = pts; if (!race) save.ghost[stage.id] = { tape, splits }; store(); }
   // Coins come from this stage's challenges: in full the first time, a fifth after that. The daily road adds a streak bonus.
+  // A daily run that crosses midnight still counts for the day it started on.
+  const had = save.done[stage.id] || [false, false, false], prev = stage.daily && DE.yesterday(new Date(Math.floor(stage.day / 1e4), Math.floor(stage.day / 100) % 100 - 1, stage.day % 100));
   const dayOver = newDay() && stage.daily; score.time = clock; let sum = 0;
-  const had = save.done[stage.id] || [false, false, false], tasks = DE.challenges(stage).map((c, i) => { const ok = DE.check(c, score, stage, true).done, pay = ok && !dayOver ? had[i] ? c.again : c.pay : 0; sum += pay; return { ...c, ok, full: c.pay, pay, had: had[i] }; });
+  const tasks = DE.challenges(stage).map((c, i) => { const ok = DE.check(c, score, stage, true).done, pay = ok ? had[i] ? c.again : c.pay : 0; sum += pay; return { ...c, ok, full: c.pay, pay, had: had[i] }; });
   if (!dayOver) save.done[stage.id] = tasks.map((c, i) => c.ok || had[i]);
-  let bonus = 0; if (stage.daily && !dayOver && save.lastDay !== DE.today() && tasks.some(c => c.ok)) { save.streak = save.lastDay === DE.yesterday() ? save.streak + 1 : 1; save.lastDay = DE.today(); bonus = 100 * Math.min(7, save.streak); sum += bonus; }
+  let bonus = 0; if (stage.daily && save.lastDay < stage.day && tasks.some(c => c.ok)) { save.streak = save.lastDay === prev ? save.streak + 1 : 1; save.lastDay = stage.day; bonus = 100 * Math.min(7, save.streak); sum += bonus; }
   save.coins += sum; store(); purse();
   const total = badges(), opened = WORLDS.filter(w => w.need > before && w.need <= total).map(w => w.name), paints = PAINTS.filter(p => p[2] > before && p[2] <= total).map(p => p[0]);
   bot = new DE.Bot(race ? { grip: true, pace: .9 } : {}); show('done'); DE.updates.remind(); world.ghost.group.visible = false;
@@ -212,6 +224,8 @@ function tick(inp) {
   const n = Math.round(clock / DT); if (!race && n % 12 === 0) tape.push(+car.x.toFixed(2), +car.y.toFixed(2), +car.z.toFixed(2), +car.h.toFixed(3));
   clock += DT; car.step(DT, inp); score.step(DT, car, inp);
   if (race) { race.step(DT, inp); if (race.bump) { DE.Sound.tone([80 + race.bump * 6], 0, 'square', .16); world.shake = Math.min(1, race.bump / 14); race.bump = 0; } }
+  // Driving back the way you came, and not in a slide: say so.
+  const away = !car.slide && Math.abs(car.v) > 4 && Math.abs(DE.wrap(car.dir + (car.v < 0 ? Math.PI : 0) - car.roadH)) > 2; lost = away ? lost + DT : 0; if (lost > 1) { lost = -1; say(`Wrong way. ${binds.label('check')} puts you back`, true); }
   if (car.hit > 1.5) DE.Sound.tone([90 + car.hit * 4], 0, 'square', .2); if (car.boosted) { car.boosted = false; DE.Sound.tone([330, 495, 742], .05, 'sawtooth', .1); }
   while (splits.length < track.cps.length && car.f >= track.cps[splits.length]) { // checkpoint: compare with the best run
     const i = splits.length, now = Math.round(score.total + score.chain * score.mult); splits.push(now); cp = { i: track.cps[i], v: car.v };
