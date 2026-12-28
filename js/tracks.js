@@ -5,6 +5,7 @@ globalThis.DE = globalThis.DE || {};
 //   S80        80 m straight            L30x90   left corner, 30 m radius, 90 degrees (R = right)
 //   ^5 / v5    climb / descend at 5%
 //   z drift zone    ! boost pad    !! super boost    j jump    e engine-off pad    c checkpoint
+//   x scramble crossing    b railway bridge overhead
 //   a/d/i/g/p       asphalt, dirt, ice, grass or plastic from here on
 // badges = score needed for bronze, silver, gold, evo. Run `node tools/simulate.js` after changing a road.
 const WORLDS = [
@@ -13,6 +14,11 @@ const WORLDS = [
     { id: 'c2', name: 'Ferry road', road: 'S80 L38x75z R38x75z S60c R30x130z S40! L55x110z S30c L32x70 R32x115z S60' },
     { id: 'c3', name: 'Breakwater', road: 'S70^3 R60x140z S30c L28x100^3 L45x60z S50v4 R26x150zc S40v4 L50x120z S30c R36x70z L36x70z S60' },
     { id: 'c4', name: 'Lighthouse', road: 'S60^5 L26x165z^5 S55^5c R26x165z^5 S45^3 L40x80z S30c R70x100z! S20v5 L30x140zv5 S40c R42x90z L30x60 S60' } ] },
+  { id: 'downtown', name: 'Downtown', need: 0, stages: [
+    { id: 't1', name: 'Scramble', road: 'S110x R34x90z S50 L34x90zc S80b R42x90z L32x100zc S70x R45x110z S70' },
+    { id: 't2', name: 'Neon alley', road: 'S80 L28x90z S40 R28x90zc S40 L32x120z R32x120zc S80x L26x150z S70b R50x70zc L40x80z S60' },
+    { id: 't3', name: 'Under the tracks', road: 'S100b R48x110z L36x90zc S110!j R30x90z S60x L30x90zc R40x70z S60b L45x120z S60' },
+    { id: 't4', name: 'Last train', road: 'S110!x L32x90z S50 R32x90zc L60x100z S70b R26x150zc S110!j L36x80z R36x80zc S80x L30x120z R50x90z S70' } ] },
   { id: 'canyon', name: 'Canyon', need: 5, stages: [
     { id: 'd1', name: 'Dry wash', road: 'S80d L55x90z S50 R48x120zc S60 L60x70 R60x100z S40c L46x130z S70' },
     { id: 'd2', name: 'Red cut', road: 'S70a R34x90z S40 L30x100zc S50d! R58x130z S30 L50x90zc S30a R28x110z L34x80z S60' },
@@ -43,6 +49,10 @@ const BADGES = {
   s2: [12000, 22000, 32000, 39000],
   s3: [10000, 18250, 26500, 32250],
   s4: [14000, 25500, 37250, 45500],
+  t1: [7250, 13250, 19250, 23500],
+  t2: [9500, 17250, 25250, 30750],
+  t3: [8000, 14750, 21500, 26250],
+  t4: [10500, 19250, 28000, 34250],
   a1: [7000, 12750, 18750, 23000],
   a2: [9250, 16750, 24500, 30000],
   a3: [11000, 20250, 29500, 36000],
@@ -67,7 +77,7 @@ function smooth(a, w) {
   return out;
 }
 function build(stage) {
-  const k = [], g = [], surf = [], zone = [], boosts = [], cps = [], zones = [], jumps = [], cuts = [];
+  const k = [], g = [], surf = [], zone = [], boosts = [], cps = [], zones = [], jumps = [], cuts = [], crossings = [], bridges = [];
   let sf = 'a';
   const add = (len, kk, gg, z) => {
     for (let i = 0, n = Math.round(len / STEP); i < n; i++) { k.push(kk); g.push(gg); surf.push(sf); zone.push(z); }
@@ -84,6 +94,8 @@ function build(stage) {
     if (rest.includes('!')) boosts.push({ i: k.length + 3, super: rest.includes('!!') });
     if (rest.includes('j')) jumps.push(k.length + (rest.includes('!') ? 14 : 8));
     if (rest.includes('e')) cuts.push(k.length + 4);
+    if (rest.includes('x')) crossings.push(k.length + Math.round(a / STEP * .6));
+    if (rest.includes('b')) bridges.push(k.length + Math.round(a / STEP * .55));
     const z = rest.includes('z');
     if (z && !inZone) zones.push({ from: k.length, to: 0 });
     inZone = z;
@@ -100,11 +112,7 @@ function build(stage) {
     const m = (h[i] + h[i - 1]) / 2;
     x[i] = x[i - 1] + Math.sin(m) * STEP; z[i] = z[i - 1] + Math.cos(m) * STEP; y[i] = y[i - 1] + G[i - 1] * STEP;
   }
-  // Coins trace a good drift line through each zone: wide in, tight in the middle, wide out.
-  const coins = [];
-  zones.forEach(q => { for (let i = q.from + 3; i < q.to - 2; i += 5) { const off = Math.sign(k[i] || 1) * (-3 + 6.4 * Math.sin(Math.PI * (i - q.from) / (q.to - q.from)));
-    coins.push({ i, off, x: x[i] + Math.cos(h[i]) * off, y: y[i], z: z[i] - Math.sin(h[i]) * off }); } });
-  return { coins, jumps, cuts, stage, n, x, y, z, h, k: K, g: G, surf, zone, zones, boosts, cps, start, finish, STEP, HALF, WALL, length: (finish - start) * STEP };
+  return { crossings, bridges, jumps, cuts, stage, n, x, y, z, h, k: K, g: G, surf, zone, zones, boosts, cps, start, finish, STEP, HALF, WALL, length: (finish - start) * STEP };
 }
 // Nearest point on the road, searched around the last known index. off > 0 is left of centre.
 function locate(t, px, pz, hint, span = 14) {

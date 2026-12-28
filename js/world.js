@@ -4,6 +4,8 @@ const T3 = THREE, { clamp } = DE, C = c => new T3.Color(c);
 const LOOKS = {
   coast: { top: '#3a2f86', mid: '#f0667a', low: '#ffc27a', fog: '#f59a86', sun: '#ffd9a0', sunAt: [-60, 34, 70], hemi: ['#c9a8ff', '#5b4a63'], light: 2, amb: 1.7,
     ground: ['#3f7f72', '#5c9a72', '#2f6470'], rock: '#7a5b7d', road: '#5a5474', water: '#4a5fb8', hills: 16, rail: '#fff4e6', railZone: '#ffd21f', kerb: ['#ff4f5e', '#fff4e6'] },
+  downtown: { top: '#0b0f38', mid: '#3a2b80', low: '#d24f9a', fog: '#41296f', sun: '#ffd9ef', sunAt: [-40, 70, -50], hemi: ['#c9b6ff', '#8a3f86'], light: 1.1, amb: 1.5, near: 70, far: 430,
+    ground: ['#4a4274', '#524a7e', '#3f3868'], rock: '#4a4274', road: '#3e3a66', water: null, hills: 0, rail: '#e9e2ff', railZone: '#ffd21f', kerb: ['#ff3d8b', '#fff4e6'] },
   canyon: { top: '#1c8fc4', mid: '#7fd0dc', low: '#ffe6b8', fog: '#f8d3a4', sun: '#fff0cf', sunAt: [50, 70, 30], hemi: ['#d8f2ff', '#c4703a'], light: 1.7, amb: 1.1,
     ground: ['#d97a3e', '#e89650', '#b95a32'], rock: '#b34f2e', road: '#5d5560', water: null, hills: 26, rail: '#fff4e6', railZone: '#ffd21f', kerb: ['#1496a8', '#fff4e6'] },
   summit: { top: '#14235c', mid: '#3f7fc0', low: '#c9f0ee', fog: '#a4cfe4', sun: '#e6f4ff', sunAt: [40, 48, -60], hemi: ['#d4ecff', '#7f9cc4'], light: 1.25, amb: 1.15,
@@ -50,22 +52,31 @@ function banner(text, bg, ink, w = 15) {
   return new T3.Mesh(new T3.PlaneGeometry(w, w / 8), new T3.MeshBasicMaterial({ map: tex, side: T3.DoubleSide }));
 }
 
-function makeCar(def, paint, ghost) {
+// The wrap is an SVG, so it arrives a moment after the car does. Body coordinates are in metres, which sets the pattern's size.
+function wrapTexture(i, paint) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = paint; g.fillRect(0, 0, 256, 256);
+  const t = new T3.CanvasTexture(c), img = new Image(); t.colorSpace = T3.SRGBColorSpace; t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(1 / .7, 1 / .7); t.anisotropy = 8;
+  img.onload = () => { g.drawImage(img, 0, 0, 256, 256); t.needsUpdate = true; }; img.src = DE.wrapUrl(i, paint); return t;
+}
+const ARCH = .075; // gap between tyre and body
+function makeCar(def, paint, ghost, wrap = 0) {
   const g = new T3.Group(), body = new T3.Group(); g.add(body);
   const see = ghost && new T3.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .28, depthWrite: false });
   const mat = (c, o = {}) => see || new T3.MeshPhongMaterial({ color: c, flatShading: true, shininess: 60, specular: '#555555', ...o }), lamp = c => see || new T3.MeshBasicMaterial({ color: c });
-  const M = { P: mat(paint), D: mat('#1b1626'), W: mat('#fff4e6'), H: lamp('#fff7d0'), R: lamp('#a3142c') }, glass = mat('#2b2f55', { shininess: 140, specular: '#aaccff' });
-  const side = (pts, width, m) => {
+  const skin = wrap && !ghost ? mat('#ffffff', { map: wrapTexture(wrap, paint) }) : null, M = { P: mat(paint), D: mat('#1b1626'), W: mat('#fff4e6'), H: lamp('#fff7d0'), R: lamp('#a3142c') }, glass = mat('#2b2f55', { shininess: 140, specular: '#aaccff' });
+  const side = (pts, width, m, arches) => {
     const s = new T3.Shape(); pts.forEach(([x, h], i) => i ? s.lineTo(x, h) : s.moveTo(x, h));
-    const e = new T3.ExtrudeGeometry(s, { depth: width - .12, bevelEnabled: true, bevelThickness: .06, bevelSize: .05, bevelSegments: 1 });
+    // Cut a wheel arch out of the underside at each axle, front first, so the wheels never touch the body.
+    if (arches) { const [nx, ny] = pts[pts.length - 1], [tx, ty] = pts[0], R = def.r + ARCH; for (const c of def.axles) { const y = ny + (ty - ny) * (nx - c) / (nx - tx), a = Math.asin(clamp((y - def.r) / R, -.95, .95)); s.lineTo(c + Math.cos(a) * R, def.r + Math.sin(a) * R); s.absarc(c, def.r, R, a, Math.PI - a, false); } }
+    const e = new T3.ExtrudeGeometry(s, { depth: width - .12, curveSegments: 10, bevelEnabled: true, bevelThickness: .06, bevelSize: .05, bevelOffset: -.05, bevelSegments: 1 });
     e.translate(0, 0, -(width - .12) / 2); e.rotateY(-Math.PI / 2); const o = new T3.Mesh(e, m); o.castShadow = !ghost; body.add(o);
   };
   const box = (w, h, d, x, y, z, m) => { const o = new T3.Mesh(new T3.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = !ghost; body.add(o); return o; };
-  side(def.body, def.w, M.P); side(def.glass, def.gw, glass); side(def.roof, def.gw - .08, M.P);
+  side(def.body, def.w, skin || M.P, !def.track); if (!def.track) for (const c of def.axles) box(def.w - .94, def.r + ARCH, (def.r + ARCH) * 2 + .1, 0, def.r * .5 + .32, c, M.D); side(def.glass, def.gw, glass); side(def.roof, def.gw - .08, skin || M.P);
   for (const [w, h, d, x, y, z, c] of def.boxes) box(w, h, d, x, y, z, M[c]);
   const [hx, hy, hz] = def.head, [tx, ty, tz] = def.tail, brake = [];
   for (const q of [-1, 1]) { box(def.track ? .12 : .38, .13, .08, hx * q, hy, hz, M.H); box(def.track ? .14 : .42, .14, .08, tx * q, ty, tz, M.R); } brake.push(M.R);
-  const r = def.r, wide = def.track ? .4 : .28, wheels = [], tyre = new T3.CylinderGeometry(r, r, wide, 14).rotateZ(Math.PI / 2), rim = new T3.CylinderGeometry(r * .6, r * .6, wide + .02, def.rim).rotateZ(Math.PI / 2), x = def.track || def.w / 2 - .05;
+  const r = def.r, wide = def.track ? .4 : .28, wheels = [], tyre = new T3.CylinderGeometry(r, r, wide, 14).rotateZ(Math.PI / 2), rim = new T3.CylinderGeometry(r * .6, r * .6, wide + .02, def.rim).rotateZ(Math.PI / 2), x = def.track || def.w / 2 - .13;
   for (const [q, z] of [[-x, def.axles[0]], [x, def.axles[0]], [-x, def.axles[1]], [x, def.axles[1]]]) {
     const w = new T3.Group(), spin = new T3.Group(), a = new T3.Mesh(tyre, M.D); a.castShadow = !ghost; spin.add(a, new T3.Mesh(rim, M.W)); w.add(spin); w.position.set(q, r, z); g.add(w); wheels.push({ w, spin });
   }
@@ -95,23 +106,20 @@ class World {
     if (dockPx) this.cam.setViewOffset(w, h, 0, dockPx / 2, w, h); else this.cam.clearViewOffset();
     this.cam.updateProjectionMatrix();
   }
-  // Swap the car, its paint, smoke colour and underglow. smoke and glow may be null.
-  dress(def, paint, smoke, glow) {
-    if (this.car.def !== def) for (const k of ['car', 'ghost']) {
-      const old = this[k]; old.group.remove(this.glow); this.scene.remove(old.group); old.group.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
-      this[k] = makeCar(def, k === 'car' ? paint : '#ffffff', k === 'ghost'); this[k].group.visible = k === 'car'; this.scene.add(this[k].group); if (k === 'car') this.car.group.add(this.glow);
-    }
+  // Swap the car, its paint, smoke colour and underglow. smoke, glow and marks may be null.
+  dress(def, paint, smoke, glow, marks, wrap = 0) {
+    this.marks = marks; this.markMesh.material.opacity = marks ? .8 : .42;
+    const skin = def.id + wrap + (wrap ? paint : ''); // the paint is part of the texture, so a wrapped car is rebuilt when it changes
+    if (this.skin !== skin) { this.skin = skin; for (const k of ['car', 'ghost']) {
+      const old = this[k]; old.group.remove(this.glow); this.scene.remove(old.group); old.group.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+      this[k] = makeCar(def, k === 'car' ? paint : '#ffffff', k === 'ghost', wrap); this[k].group.visible = k === 'car'; this.scene.add(this[k].group); if (k === 'car') this.car.group.add(this.glow);
+    } }
     this.car.paint.color.set(paint); this.smoke = smoke; this.glow.visible = !!glow; if (glow) this.glow.material.color.set(glow);
-  }
-  // got[i] is true for coins already picked up.
-  drawCoins(got) {
-    const o = this.coinO ||= new T3.Object3D(), a = (this.time || 0) * 3;
-    this.t.coins.forEach((c, i) => { o.position.set(c.x, c.y + 1 + Math.sin(a + i) * .1, c.z); o.rotation.y = a + i * .5; o.scale.setScalar(got?.[i] ? 0 : 1); o.updateMatrix(); this.coins.setMatrixAt(i, o.matrix); }); this.coins.instanceMatrix.needsUpdate = true;
   }
   load(t) {
     if (this.stageRoot) { this.scene.remove(this.stageRoot); this.stageRoot.traverse(o => { o.geometry?.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } }); }
     const L = this.look = LOOKS[t.stage.world], root = this.stageRoot = new T3.Group(); this.t = t; this.scene.add(root);
-    this.scene.fog = new T3.Fog(L.fog, 90, 560);
+    this.scene.fog = new T3.Fog(L.fog, L.near || 90, L.far || 560);
     this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemi.intensity = L.amb * 1.6; this.sun.color.set(L.sun); this.sun.intensity = L.light * 1.6;
     this.sky(L, root); this.land(t, L, root); this.road(t, L, root); this.scenery(t, L, root);
     this.clearMarks(); for (const p of this.puffs) p.life = 0; this.camDir = null;
@@ -182,7 +190,6 @@ class World {
       for (const s of [1, -1]) add(strip(t, i => [s * (H - .6), up(i), s * (H - .6), 0], () => K[0], j, end)); 
       const x = t.x[end], z = t.z[end], c = Math.cos(t.h[end]) * (H - .6), q = Math.sin(t.h[end]) * (H - .6), y = t.y[end]; add(geo([x + c, y + .91, z - q, x - c, y + .91, z + q, x + c, y, z - q, x - c, y + .91, z + q, x - c, y, z + q, x + c, y, z - q], Array.from({ length: 6 }, () => [K[0].r, K[0].g, K[0].b]).flat())); }
     for (const c of t.cuts) add(strip(t, () => [H - 1, .03, -H + 1, .03], i => (i - c) % 2 ? white : C('#19b5c9'), c, c + 3), flatM());
-    this.coins = new T3.InstancedMesh(new T3.CylinderGeometry(.62, .62, .14, 14).rotateX(Math.PI / 2), new T3.MeshPhongMaterial({ color: '#ffc21a', emissive: '#c98200', shininess: 90 }), Math.max(1, t.coins.length)); this.coins.frustumCulled = false; root.add(this.coins);
     // Start line, finish line and gates.
     for (const i of [t.start, t.finish]) for (let c = 0; c < 12; c++) for (let r = 0; r < 2; r++) { const w = (H - .8) / 6, o = -H + .8 + c * w, g = strip(t, () => [o + w, .04, o, .04], () => (c + r) % 2 ? white : C('#2a1740'), i + r, i + r + 1); add(g); }
     const post = flat('#2a1740'), gate = (i, text, bg, ink) => { const g = new T3.Group(); for (const s of [-1, 1]) { const p = new T3.Mesh(new T3.BoxGeometry(.7, 9, .7), post); p.position.set(s * (W + .7), 3.5, 0); p.castShadow = true; g.add(p); }
@@ -191,7 +198,8 @@ class World {
   }
   scenery(t, L, root) {
     const R = rng(t.stage.id.charCodeAt(0) * 91 + t.stage.id.charCodeAt(1)), [x0, z0, w, d] = this.box, o = new T3.Object3D(), kind = t.stage.world;
-    const spots = []; for (let i = 0; i < 2600 && spots.length < 850; i++) { const x = x0 + R() * w, z = z0 + R() * d, g = this.ground(x, z); if (g && g.d > 19 && g.h > this.sea + 1.5 && (g.d < 110 || R() < .35)) spots.push([x, g.h, z, g.d, R()]); }
+    this.trains = []; if (kind === 'downtown') { DE.downtown(this, t, L, root, R); }
+    const spots = []; for (let i = 0; kind !== 'downtown' && i < 2600 && spots.length < 850; i++) { const x = x0 + R() * w, z = z0 + R() * d, g = this.ground(x, z); if (g && g.d > 19 && g.h > this.sea + 1.5 && (g.d < 110 || R() < .35)) spots.push([x, g.h, z, g.d, R()]); }
     const inst = (geom, mat, list, place) => { if (!list.length) return; const m = new T3.InstancedMesh(geom, mat, list.length); list.forEach((s, i) => { o.rotation.set(0, s[4] * 40, 0); place(s, o); o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (s[4] !== undefined && mat.userData.vary) m.setColorAt(i, C('#ffffff').offsetHSL(0, 0, -s[4] * .22)); }); m.castShadow = true; m.frustumCulled = false; root.add(m); };
     const vary = m => { m.userData.vary = true; return m; }, at = (o, s, y, k) => { o.position.set(s[0], s[1] + y * k, s[2]); o.scale.setScalar(k); };
     const rocks = spots.filter((s, i) => i % 5 === 0), rest = spots.filter((s, i) => i % 5);
@@ -241,8 +249,8 @@ class World {
   }
   puff(x, y, z, vx, vz, s) { const p = this.puffs[this.nextPuff++ % this.puffs.length]; Object.assign(p, { x, y, z, vx, vz, s, life: 1 }); }
   initMarks() {
-    const N = this.markN = 1600, g = this.markG = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(N * 12), 3)); const idx = []; for (let i = 0; i < N; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); g.setIndex(idx);
-    const m = this.markMesh = new T3.Mesh(g, new T3.MeshBasicMaterial({ color: '#1b1626', transparent: true, opacity: .42, depthWrite: false, side: T3.DoubleSide })); m.frustumCulled = false; this.scene.add(m); this.markI = 0; this.lastMark = [null, null];
+    const N = this.markN = 1600, g = this.markG = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(new Float32Array(N * 12), 3)); g.setAttribute('color', new T3.BufferAttribute(new Float32Array(N * 12), 3)); const idx = []; for (let i = 0; i < N; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); g.setIndex(idx);
+    const m = this.markMesh = new T3.Mesh(g, new T3.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .42, depthWrite: false, side: T3.DoubleSide })); m.frustumCulled = false; this.scene.add(m); this.markI = 0; this.lastMark = [null, null];
   }
   clearMarks() { this.markG.attributes.position.array.fill(0); this.markG.attributes.position.needsUpdate = true; this.lastMark = [null, null]; }
   cut() { this.camDir = null; this.lastMark = [null, null]; }
@@ -255,7 +263,7 @@ class World {
       if (Math.random() < dt * 60 * .55) this.puff(x, y + .3, z, Math.sin(car.dir) * car.v * .25 + (Math.random() - .5) * 2, Math.cos(car.dir) * car.v * .25 + (Math.random() - .5) * 2, .6 + slip);
       const l = this.lastMark[w], px = Math.cos(car.dir) * .15, pz = -Math.sin(car.dir) * .15, now = [x - px, y + .045, z - pz, x + px, y + .045, z + pz];
       if (l && Math.hypot(now[0] - l[0], now[2] - l[2]) < .5) return;
-      if (l) { const a = this.markG.attributes.position, q = (this.markI++ % this.markN) * 12; a.array.set(l, q); a.array.set(now, q + 6); a.needsUpdate = true; }
+      if (l) { const a = this.markG.attributes.position, q = (this.markI++ % this.markN) * 12; a.array.set(l, q); a.array.set(now, q + 6); a.needsUpdate = true; const k = this.markG.attributes.color, m = this.markC ||= new T3.Color(); this.marks === 'rainbow' ? m.setHSL(this.markI / 90 % 1, .95, .6) : m.set(this.marks || '#1b1626'); for (let n = 0; n < 12; n += 3) m.toArray(k.array, q + n); k.needsUpdate = true; }
       this.lastMark[w] = now;
     });
     if (car.landed > .3) { this.shake = .5; for (let i = 0; i < 10; i++) this.puff(car.x + (Math.random() - .5) * 2, car.y + .2, car.z + (Math.random() - .5) * 2, (Math.random() - .5) * 8, (Math.random() - .5) * 8, 1); }
@@ -265,7 +273,8 @@ class World {
   frame(dt, car, inp, menu) {
     const m = this.car, t = this.t; this.time = (this.time || 0) + dt;
     this.pose(m, car.x, car.y + car.air, car.z, car.h, car.grade * Math.cos(car.h - car.roadH));
-    const acc = (inp.gas ? -.025 : .01) + (inp.brake ? .05 : 0) - (car.fly ? car.vy * .025 : 0) - (car.air && !car.fly ? .14 : 0); this.pitch += (acc - this.pitch) * Math.min(1, 8 * dt); this.roll += (clamp(car.beta * .16 + car.yaw * .02, -.12, .12) - this.roll) * Math.min(1, 9 * dt);
+    const acc = (inp.gas ? -.014 : .006) + (inp.brake ? .025 : 0), lean = car.fly ? -car.vy * .025 : car.air ? -.14 : 0;
+    this.tilt = (this.tilt || 0) + (lean - (this.tilt || 0)) * Math.min(1, 8 * dt); m.group.rotation.x += this.tilt; this.pitch += (acc - this.pitch) * Math.min(1, 8 * dt); this.roll += (clamp(car.beta * .08 + car.yaw * .01, -.05, .05) - this.roll) * Math.min(1, 9 * dt);
     m.body.rotation.set(this.pitch, 0, this.roll);
     m.wheels.forEach(({ w, spin }, i) => { spin.rotation.x += (i > 1 && car.slide ? car.v * 1.5 + 8 : car.v) * dt / m.def.r; if (i < 2) w.rotation.y = clamp(car.slide ? -car.beta * .85 + car.steer * .15 : car.steer * .45, -.7, .7); });
     m.brake.forEach(b => b.color.set(inp.brake || inp.hand ? '#ff3048' : '#a3142c'));
@@ -284,6 +293,7 @@ class World {
     }
     this.fov = this.fov ? this.fov + (fov - this.fov) * Math.min(1, 5 * dt) : fov; cam.fov = this.fov; cam.updateProjectionMatrix();
     this.smokeM.uniforms.h.value = this.r.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+    for (const q of this.trains) { q.m.position.x = (this.time * 26 + q.o) % 360 - 180; q.m.visible = Math.abs(q.m.position.x) < 96; }
     this.skyMesh.position.copy(cam.position);
     const L = this.look.sunAt, n = 110 / Math.hypot(...L); this.sun.target.position.set(car.x, car.y, car.z); this.sun.position.set(car.x + L[0] * n, car.y + L[1] * n, car.z + L[2] * n);
     this.r.render(this.scene, cam);

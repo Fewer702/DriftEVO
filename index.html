@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>DriftEVO</title>
-<meta name="claude:search" content="DriftEVO is a stage-based 3D drift racing game. Slide through sixteen short roads and a new daily one, link drifts into chains, beat score targets for badges, and spend coins in a garage on new cars, upgrades and paint. Arcade driving game with keyboard, gamepad and touch controls, ghost cars, jumps and daily quests.">
+<meta name="claude:search" content="DriftEVO is a stage-based 3D drift racing game. Slide through twenty short roads and a new daily one, from a sunset coast to a neon Tokyo-style downtown. Beat score targets for badges, and complete stage challenges for coins to spend on cars and upgrades. Arcade driving game with keyboard, gamepad and touch controls, ghost cars and jumps.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -18,10 +18,10 @@
 <main id="dock" class="dock">
   <div class="bar">
     <nav id="worlds" class="tabs" aria-label="Worlds"></nav>
-    <div class="purse"><span class="coins"></span><button id="toGarage"><span id="carPic"></span>Garage</button></div>
+    <div class="purse"><span class="coins"></span><button id="toKeys">Controls</button><button id="toGarage"><span id="carPic"></span>Garage</button></div>
   </div>
   <div class="pick">
-    <div id="stages"></div>
+    <div class="left"><div id="stages"></div><div id="tasks" aria-label="Challenges"></div></div>
     <section id="detail" class="detail" aria-live="polite">
       <h2 id="dName"></h2>
       <p id="dBest"></p>
@@ -29,7 +29,7 @@
       <button id="drive" class="go">Drive</button>
     </section>
   </div>
-  <p id="keys"><span class="kb"><b>WASD</b> or arrows to drive, <b>Space</b> handbrake, <b>R</b> restart, <b>C</b> back to checkpoint, <b>G</b> garage, <b>M</b> mute. A gamepad works too.</span><span class="tc">Steer with your left thumb. Hold Drift going into a corner. The gas is automatic.</span></p>
+  <p id="keys"><span class="kb" id="kLine"></span><span class="tc">Steer with your left thumb. Hold Drift going into a corner. The gas is automatic.</span> <span id="ver"></span></p>
 </main>
 
 <section id="garage" class="dock" aria-label="Garage">
@@ -38,7 +38,7 @@
 </section>
 
 <div id="hud" aria-hidden="true">
-  <div id="where"><b id="hStage"></b><span id="hTime"></span><span id="hCoins"></span><svg id="map" viewBox="0 0 100 100"><path id="mapRoad"/><path id="mapZones"/><circle id="mapGhost" r="3.2"/><circle id="mapCar" r="4.4"/></svg></div>
+  <div id="where"><b id="hStage"></b><span id="hTime"></span><svg id="map" viewBox="0 0 100 100"><path id="mapRoad"/><path id="mapZones"/><circle id="mapGhost" r="3.2"/><circle id="mapCar" r="4.4"/></svg><ul id="hTasks"></ul></div>
   <div id="chain"><b id="cPts"></b><b id="cMult"></b><i id="cFuse"></i></div>
   <div id="toast"></div>
   <div id="count"></div>
@@ -57,14 +57,18 @@
 <p id="nogl" hidden>This game needs WebGL, which this browser has turned off or doesn't support. Try another browser, or turn on hardware acceleration in its settings.</p>
 
 <script src="lib/three.min.js"></script>
+<script src="js/version.js"></script>
 <script src="js/tracks.js"></script>
 <script src="js/cars.js"></script>
 <script src="js/car.js"></script>
 <script src="js/score.js"></script>
 <script src="js/bot.js"></script>
+<script src="js/challenges.js"></script>
 <script src="js/daily.js"></script>
 <script src="js/world.js"></script>
+<script src="js/downtown.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/keys.js"></script>
 <script src="js/garage.js"></script>
 <script src="js/game.js"></script>
 </body>

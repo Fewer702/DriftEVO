@@ -1,6 +1,6 @@
 # DriftEVO
 
-A stage-based drift game that runs in the browser. Sixteen short stages in four worlds, plus a new daily road. Each has a score to beat for a bronze, silver, gold and evo badge.
+A stage-based drift game that runs in the browser. Twenty short stages in five worlds, plus a new daily road. Each has a score to beat for a bronze, silver, gold and evo badge.
 
 ## Play
 
@@ -12,7 +12,7 @@ Open `index.html` in a browser. There is nothing to install or build.
 | Handbrake | Space or Shift | A or RB |
 | Restart stage | R | Y |
 | Back to checkpoint | C | B |
-| Pause | Esc | Start |
+| Pause | Esc or P | Start |
 | Garage (from the menu) | G | Y |
 | Mute | M | |
 
@@ -22,7 +22,15 @@ Phones and tablets get on-screen buttons and automatic gas.
 
 `DriftEVO.exe` runs the game in its own window with no install. F11 switches to full screen. It is not code-signed, so Windows may show a SmartScreen warning the first time: choose More info, then Run anyway.
 
-To rebuild it after changing the game, install Node.js, then run `npm install` and `npm run build:win`. The new file is `dist/DriftEVO.exe`; copy it over the one in this folder.
+Each time it opens, the app looks at `version.json` on GitHub, on the `main` and `drift-game` branches. If there is a newer version it downloads the changed files, checks them against their checksums and starts the new version. With no connection it starts the version it already has.
+
+### Sending out an update
+
+1. Change the game.
+2. Run `node tools/release.js 1.2.1` with a higher version number.
+3. Commit and push.
+
+Players get it the next time they open the app. GitHub can take about five minutes to show the new files. The repository has to stay public for this to work. You only need a new exe when something in `desktop/` changes: install Node.js, run `npm install` and `npm run build:win`, and copy `dist/DriftEVO.exe` over the one in this folder.
 
 ## Scoring
 
@@ -35,17 +43,13 @@ To rebuild it after changing the game, install Node.js, then run `npm install` a
 
 ## Coins and the garage
 
-| Coins from | Amount |
-| --- | --- |
-| Each coin picked up on the road | 10 |
-| Score | 1 for every 100 points |
-| First bronze, silver, gold, evo on a stage | 100, 200, 400, 800 |
-| Daily quests | 300 to 600 each |
-| First finished run of the day | 100 per day in a row, up to 700 |
+Coins come from stage challenges. Each stage has three, worth 300, 600 and 1,200 coins the first time and a fifth of that when you do them again. The daily road has three of its own that reset each day, plus a bonus of 100 coins per day in a row, up to 700.
 
-Coins are paid when you finish a run. They buy six cars, four upgrades per car, tyre smoke colours and underglow. Every badge can be won in the free starter car.
+Coins buy cars, four upgrades per car, body wraps, tyre smoke, tyre tracks and underglow. Every badge and challenge can be done in the free starter car.
 
-Progress and best-run ghosts are saved in the browser you play in.
+## Changing the keys
+
+Open Controls from the menu or the pause screen. Each action has two keys. Changes are saved in the browser or app you play in.
 
 ## Code
 
@@ -53,7 +57,11 @@ Progress and best-run ghosts are saved in the browser you play in.
 | --- | --- |
 | `js/tracks.js` | Stage layouts, badge scores, road builder |
 | `js/cars.js` | The six cars, their 2D art, upgrades and prices |
-| `js/daily.js` | Daily road generator and quests |
+| `js/challenges.js` | Stage challenges and what they pay |
+| `js/daily.js` | Daily road generator |
+| `js/downtown.js` | Downtown buildings, signs, trains and tower |
+| `js/keys.js` | Keys and the controls screen |
+| `desktop/updater.js` | The app's updater |
 | `js/garage.js` | Garage screen, paint, smoke and glow prices |
 | `js/car.js` | Handling. Tune it in `TUNE` |
 | `js/score.js` | Scoring. Tune it in `RULES` |
@@ -62,6 +70,6 @@ Progress and best-run ghosts are saved in the browser you play in.
 | `js/audio.js` | Engine, tyre and chime sounds |
 | `js/game.js` | Menus, input, main loop, saving |
 
-To add a stage, add a line to `WORLDS` in `js/tracks.js` using the road pieces explained at the top of that file. Then run `node tools/simulate.js`. It reports whether the road runs into itself and what several test drivers score, so you can set the badges.
+To add a stage, add a line to `WORLDS` in `js/tracks.js` using the road pieces explained at the top of that file. Then run `node tools/simulate.js`. It reports whether the road runs into itself and what several test drivers score, so you can set the badges. It also checks that every challenge can be beaten.
 
 Three.js r160 (MIT) is in `lib/`. The fonts Dela Gothic One and Barlow (OFL) are in `fonts/`.

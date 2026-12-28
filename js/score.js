@@ -6,7 +6,8 @@ const RULES = {
   perMetre: 5, zone: 2, edge: 1.3, multEvery: 55, maxMult: 5, linkAfter: 18, zoneBonus: 500, zoneClean: .8,
 };
 class Score {
-  constructor(track) { this.t = track; Object.assign(this, { total: 0, chain: 0, mult: 1, dist: 0, idle: 0, best: track.start, side: 0, sideDist: 0, coins: 0, air: 0, edgeM: 0, got: track.coins.map(() => false),
+  constructor(track) { this.t = track; Object.assign(this, { total: 0, chain: 0, mult: 1, dist: 0, idle: 0, best: track.start, side: 0, sideDist: 0,
+    air: 0, airTime: 0, edgeM: 0, walls: 0, top: 0, hold: 0, bestHold: 0, hand: false, brake: false,
     topChain: 0, zonesClean: 0, links: 0, drifting: false, edge: false, zoneHit: track.zones.map(() => 0), zoneDone: track.zones.map(() => false), events: [] }); }
   say(type, data) { this.events.push({ type, data }); }
   bank() {
@@ -15,7 +16,7 @@ class Score {
   }
   clear() { this.chain = 0; this.mult = 1; this.dist = 0; this.idle = 0; this.side = 0; this.sideDist = 0; }
   lose(why) { if (this.chain * this.mult > 40) this.say('lost', why); this.clear(); }
-  step(dt, car) {
+  step(dt, car, inp = {}) {
     const R = RULES, t = this.t, ang = Math.abs(car.beta) / RAD, near = Math.max(0, car.f - this.best);
     const fresh = car.f <= t.finish ? near * t.STEP : 0;
     this.drifting = car.slide && !car.fly && ang > R.minAngle && car.v > R.minSpeed;
@@ -43,7 +44,12 @@ class Score {
     if (car.landed > .35) { this.air++; this.chain += Math.round(car.landed * 260); this.idle = 0; this.say('air', car.landed); }
     if (this.edge) this.edgeM += fresh;
     this.best = Math.max(this.best, car.f);
-    t.coins.forEach((c, i) => { if (!this.got[i] && Math.abs(c.i - car.f) < 2 && car.air < 1.4 && (c.x - car.x) ** 2 + (c.z - car.z) ** 2 < 5.8) { this.got[i] = true; this.coins++; this.say('coin', i); } });
+    // Numbers the stage challenges look at.
+    if (car.f <= t.finish) {
+      if (car.hit > 1.2) this.walls++; this.top = Math.max(this.top, car.v * 3.6); if (car.fly) this.airTime += dt;
+      this.hold = this.drifting && ang >= 45 ? this.hold + dt : 0; this.bestHold = Math.max(this.bestHold, this.hold);
+      if (inp.hand) this.hand = true; if (inp.brake > .3) this.brake = true;
+    }
     t.zones.forEach((z, i) => {
       if (this.zoneDone[i] || this.best < z.to) return;
       this.zoneDone[i] = true;
