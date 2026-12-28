@@ -1,0 +1,42 @@
+{
+  "name": "driftevo",
+  "productName": "DriftEVO",
+  "version": "1.0.0",
+  "description": "A stage-based drift game",
+  "author": "Fewer702",
+  "private": true,
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.fewer702.driftevo",
+    "files": [
+      "index.html",
+      "style.css",
+      "js/**",
+      "lib/**",
+      "fonts/**",
+      "desktop/**"
+    ],
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop"
+    },
+    "win": {
+      "icon": "desktop/icon.png"
+    },
+    "portable": {
+      "artifactName": "DriftEVO.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

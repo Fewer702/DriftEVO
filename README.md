@@ -17,6 +17,12 @@ Open `index.html` in a browser. There is nothing to install or build.
 
 Phones and tablets get on-screen buttons and automatic gas.
 
+## Windows app
+
+`DriftEVO.exe` runs the game in its own window with no install. F11 switches to full screen. It is not code-signed, so Windows may show a SmartScreen warning the first time: choose More info, then Run anyway.
+
+To rebuild it after changing the game, install Node.js, then run `npm install` and `npm run build:win`. The new file is `dist/DriftEVO.exe`; copy it over the one in this folder.
+
 ## Scoring
 
 - Points come from sliding forward along new road. More angle, more speed and running close to the edge all pay more. Donuts pay nothing.
